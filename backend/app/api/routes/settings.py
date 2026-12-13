@@ -5,14 +5,37 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.dependencies.auth import require_permissions
+from app.api.dependencies.auth import get_current_user, require_permissions
+from app.core.config import Settings, get_settings
 from app.core.permissions import Permission, RoleName
 from app.db.models.user import User
 from app.db.session import get_db
-from app.schemas.setting import SystemSettingResponse, SystemSettingUpdate
+from app.providers.mock_provider import DeterministicMockProvider
+from app.schemas.common import ProviderMode
+from app.schemas.setting import (
+    ProviderStatusResponse,
+    SystemSettingResponse,
+    SystemSettingUpdate,
+)
 from app.services.setting_service import list_settings, upsert_setting
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
+
+
+@router.get("/provider-status", response_model=ProviderStatusResponse)
+def get_provider_status(
+    _: User = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+) -> ProviderStatusResponse:
+    """Return active LLM/mock provider status without exposing secrets."""
+    mode = ProviderMode(settings.llm_provider)
+    is_mock = mode == ProviderMode.MOCK
+    return ProviderStatusResponse(
+        provider=mode,
+        model=DeterministicMockProvider.model_name if is_mock else settings.groq_model,
+        is_simulated=is_mock,
+        groq_configured=bool(settings.groq_api_key and settings.groq_api_key.strip()),
+    )
 
 
 @router.get("", response_model=list[SystemSettingResponse])

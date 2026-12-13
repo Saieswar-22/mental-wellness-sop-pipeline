@@ -1,8 +1,8 @@
 # AI Handover Notes
 
 **Last Updated:** 2026-12-13  
-**Current Phase:** Phase 1 — Backend foundation (Complete)  
-**Next Phase:** Phase 2 — Provider abstraction and mock mode
+**Current Phase:** Phase 2 — Provider abstraction and mock mode (Complete)  
+**Next Phase:** Phase 3 — Agent pipeline
 
 ## Working Rules for Any AI Tool
 
@@ -15,25 +15,29 @@
 ## Current Implementation State
 
 - **Phase 0 (Complete, committed at `c65ad86`):** Repo layout, blueprint docs, `docs/architecture.md`, `docs/decisions-and-assumptions.md`, `docs/source-register.md`, RBAC permission matrix (`backend/app/core/permissions.py`), workflow state machines (`backend/app/schemas/workflow.py`), and Pydantic v2 schemas (`backend/app/schemas/`).
-- **Phase 1 (Complete):**
-  - `backend/.venv` created with `backend[api,dev]` installed (uses direct `bcrypt` instead of `passlib` for Python 3.12 compatibility, `CD-010`; `httpx2>=2.0` added to `dev` to resolve Starlette 1.10 `TestClient` deprecation warning, `CD-011`).
-  - Config, redacted JSON logging, and replaceable JWT/bcrypt auth service (`backend/app/core/config.py`, `logging.py`, `security.py`).
-  - SQLAlchemy engine/session/health probe and ORM models (`users`, `audit_events`, `system_settings` in `backend/app/db/`).
-  - Alembic configured (`backend/alembic.ini`, `backend/alembic/env.py`, `backend/alembic/versions/0001_phase1_foundation.py`).
-  - FastAPI app (`backend/app/main.py`) with `/health`, `/api/auth`, `/api/users`, `/api/settings`, `/api/audit`, `/api/reports`, and RBAC-guarded routes for `/api/sops` (Admin-only writes returning Phase 4 `501`), `/api/incidents` (Admin/Operator writes returning Phase 6 `501`), and `/api/reviews/{id}/decide` (Reviewer-only returning Phase 6 `501`).
-  - `infrastructure/docker-compose.local.yml` added for local PostgreSQL 16.
-  - Live PostgreSQL verification confirmed by user: **54 passed, 0 failed** (including `test_postgres_live_migration_and_connectivity`).
+- **Phase 1 (Complete, committed at `5160d7d`):** FastAPI foundation, config, redacted JSON logging, JWT/bcrypt auth, PostgreSQL/SQLAlchemy models, Alembic (`0001_phase1_foundation`), `/health`, RBAC routes, `httpx2` TestClient fix (`CD-011`). Verified `54 passed, 0 failed` on host PostgreSQL.
+- **Phase 2 (Complete):**
+  - `backend/app/providers/base.py`: `LLMProvider` ABC, `LLMRequest`, `LLMResponse`, `compute_prompt_hash`, `parse_and_validate_json`, and typed provider exceptions (`ProviderConfigurationError`, `ProviderTimeoutError`, `ProviderRateLimitError`, `ProviderUnavailableError`, `ProviderResponseValidationError`).
+  - `backend/app/providers/mock_provider.py`: `DeterministicMockProvider` (offline, zero-credential, deterministic outputs marked `is_simulated=True` and `[SIMULATED MOCK OUTPUT]`).
+  - `backend/app/providers/groq_provider.py`: `GroqProvider` using `httpx.Client` against Groq chat completions with `GROQ_API_KEY` & `GROQ_MODEL`, fence stripping, schema validation, and safe error handling.
+  - `backend/app/providers/factory.py` + `GET /api/settings/provider-status` (non-secret provider metadata for authenticated users).
+  - Phase 2 test suite: `14/14` provider tests passing (`67 passed, 1 skipped` full offline suite with 0 warnings).
+  - Per Phase 2 boundary instructions, no agent or orchestrator modules (`backend/app/agents/`, `backend/app/orchestration/`) have been implemented yet.
 
 ## Environment Configuration Notes
 
 - Local PostgreSQL runs on `localhost:5432` (when testing live migrations with `TEST_POSTGRES_URL`, ensure target database exists, e.g. via `infrastructure/docker-compose.local.yml` or local PostgreSQL instance).
 - `LLM_PROVIDER=mock` remains the default; `GROQ_API_KEY` is optional and unset in tests.
 
-## Exact Next Task (Phase 2 — Provider Abstraction and Mock Mode)
+## Exact Next Task (Phase 3 — Agent Pipeline)
 
-1. Summarize intended Phase 2 changes, files, and dependencies (Blueprint Section 19.3).
-2. Define `LLMProvider` base interface (`backend/app/providers/base.py`).
-3. Implement `DeterministicMockProvider` (`backend/app/providers/mock_provider.py`) with repeatable, clearly labeled simulated outputs (`is_simulated=True`, zero API keys/internet required).
-4. Implement `GroqProvider` (`backend/app/providers/groq_provider.py`) reading `GROQ_API_KEY` and `GROQ_MODEL` from settings with timeout/rate-limit/schema validation handling.
-5. Add provider factory/DI selector (`backend/app/providers/factory.py`) and provider unit tests verifying identical contracts and output validation across both modes.
-6. Update `docs/IMPLEMENTATION_PROGRESS.md` and this file, run full `pytest`, and commit.
+1. Summarize intended Phase 3 changes, files, and dependencies (Blueprint Section 19.3).
+2. Implement base agent abstraction (`backend/app/agents/base.py`).
+3. Implement the five specialized agents:
+   - `IntakeAgent` (`backend/app/agents/intake_agent.py`)
+   - `TriageAgent` (`backend/app/agents/triage_agent.py`) with documented, versioned non-clinical rubric (`rubric-v1`)
+   - `SOPRetrievalAgent` (`backend/app/agents/sop_retrieval_agent.py`) interface (returning explicit no-result state until Phase 5 RAG is wired)
+   - `ResponsePlanningAgent` (`backend/app/agents/response_planning_agent.py`)
+   - `AuditAgent` (`backend/app/agents/audit_agent.py`)
+4. Implement the Python `Orchestrator` (`backend/app/orchestration/orchestrator.py`) controlling execution order, retries/failure handling, provider metadata persistence, and database execution records (`AgentExecution`, `AgentOutput` via Alembic migration `0002`).
+5. Add synthetic scenario tests running end-to-end through the orchestrator in mock mode, update docs, run `pytest`, and commit.

@@ -8,7 +8,16 @@ from uuid import UUID
 
 from pydantic import Field
 
-from app.schemas.common import BaseSchema
+from app.schemas.common import BaseSchema, ProviderMode
+
+
+class ProviderStatusResponse(BaseSchema):
+    """Non-secret active AI provider metadata exposed to authenticated users."""
+
+    provider: ProviderMode
+    model: str
+    is_simulated: bool
+    groq_configured: bool
 
 
 class SystemSettingUpdate(BaseSchema):

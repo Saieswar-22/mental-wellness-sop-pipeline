@@ -9,7 +9,7 @@
 | --- | --- | --- | --- |
 | Phase 0 | Project setup and specification | Complete | Repo, blueprint, docs, Pydantic schemas, workflow states, RBAC matrix, 14/14 unit tests passing |
 | Phase 1 | Backend foundation | Complete | FastAPI, config, logging, SQLAlchemy models, Alembic (`0001_phase1_foundation`), JWT auth, server-side RBAC, `/health`, 54/54 verified (including live PostgreSQL) |
-| Phase 2 | Provider abstraction and mock mode | Pending | `LLMProvider`, `DeterministicMockProvider`, `GroqProvider` |
+| Phase 2 | Provider abstraction and mock mode | Complete | `LLMProvider`, `DeterministicMockProvider`, `GroqProvider`, factory DI, `/api/settings/provider-status`, 14/14 provider tests passing |
 | Phase 3 | Agent pipeline | Pending | 5 agents + orchestrator + persisted execution records |
 | Phase 4 | SOP management | Pending | SOP/version models, admin-only editor APIs, lifecycle, PDF export, audit |
 | Phase 5 | RAG | Pending | Ingestion, section-aware chunking, Sentence Transformers, FAISS, citation validation |
@@ -38,13 +38,21 @@
 - [x] Implement FastAPI app (`backend/app/main.py`), `/health`, `/api/auth`, `/api/users`, `/api/settings`, `/api/audit`, `/api/reports`, and RBAC-protected `/api/sops`, `/api/incidents`, `/api/reviews`
 - [x] Run automated Phase 0 + Phase 1 test suite
 
+## Phase 2 Checklist
+
+- [x] Define shared `LLMProvider` contract, typed `LLMRequest`/`LLMResponse`, and provider exceptions (`backend/app/providers/base.py`)
+- [x] Implement offline, zero-credential `DeterministicMockProvider` with `[SIMULATED MOCK OUTPUT]` and `is_simulated=True` labeling (`backend/app/providers/mock_provider.py`)
+- [x] Implement optional `GroqProvider` using `GROQ_API_KEY` and `GROQ_MODEL`, with timeout, 429, 401/403, 5xx, and JSON/Pydantic validation error handling (`backend/app/providers/groq_provider.py`)
+- [x] Add provider factory (`backend/app/providers/factory.py`) and read-only non-secret `GET /api/settings/provider-status` endpoint
+- [x] Add Phase 2 provider contract and error-handling tests (`backend/tests/test_providers.py`)
+
 ## Test Results
 
 - **Phase 0 (`python -m unittest discover -s backend/tests -t backend -v`):** 14 tests ran, 14 passed, 0 failed.
 - **Phase 1 (with `TEST_POSTGRES_URL` configured on host PostgreSQL):** **54 passed, 0 failed** (including `test_postgres_live_migration_and_connectivity` on live PostgreSQL).
-- **Phase 1 (offline / `httpx2` warning-fix check):** `httpx2>=2.0` added to `backend[dev]` in `backend/pyproject.toml` to resolve Starlette 1.10 `TestClient` deprecation warning.
+- **Phase 2 (`backend/.venv/Scripts/python.exe -m pytest tests/test_providers.py -v`):** 14 passed, 0 failed, 0 warnings.
+- **Full suite (`backend/.venv/Scripts/python.exe -m pytest -v` without `TEST_POSTGRES_URL`):** **67 passed, 1 skipped, 0 failed, 0 warnings** (the 1 skip is `test_postgres_live_migration_and_connectivity` when `TEST_POSTGRES_URL` is unset).
 
 ## Next Steps
 
-1. Commit Phase 1 changes to Git.
-2. Complete **Phase 2 — Provider abstraction and mock mode** (`LLMProvider` interface, `DeterministicMockProvider`, `GroqProvider`, provider config selection, structured output validation).
+1. Begin **Phase 3 — Agent pipeline** (Intake Agent, Triage Agent with versioned non-clinical rubric, SOP Retrieval Agent interface, Response Planning Agent, Audit Agent, and Orchestrator with persisted execution records).
