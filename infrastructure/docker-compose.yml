@@ -1,0 +1,47 @@
+# Deployment-independent reference stack for self-hosted/containerized evaluation
+# Frontend SPA should be hosted separately (e.g. AWS Amplify Hosting or Vercel) with VITE_API_BASE_URL set.
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in environment}
+      POSTGRES_DB: ${POSTGRES_DB:-mental_wellness_sop}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-mental_wellness_sop}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mental_wellness_sop}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set a strong >=32 char JWT_SECRET_KEY}
+      CORS_ORIGINS: ${CORS_ORIGINS:-["https://app.example.org"]}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      LOCAL_STORAGE_PATH: /app/data/storage
+      FAISS_INDEX_PATH: /app/data/faiss_index
+      JURISDICTION: ${JURISDICTION:-UNSPECIFIED}
+      ORGANIZATION_TYPE: ${ORGANIZATION_TYPE:-UNSPECIFIED}
+    ports:
+      - "8000:8000"
+    volumes:
+      - sop_storage:/app/data/storage
+      - faiss_index:/app/data/faiss_index
+
+volumes:
+  pg_data:
+  sop_storage:
+  faiss_index:

@@ -39,6 +39,9 @@ dev = [
   "httpx2>=2.0",
 ]
 
+[project.scripts]
+mw-sop = "app.cli:app"
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["app*"]

@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal, Optional
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -58,6 +58,23 @@ class Settings(BaseSettings):
     # Configurable Open Governance Settings (OD-001, OD-002)
     jurisdiction: str = "UNSPECIFIED"
     organization_type: str = "UNSPECIFIED"
+
+    @model_validator(mode="after")
+    def _validate_non_local_security(self) -> "Settings":
+        """Reject placeholder JWT secrets and wildcard CORS in staging/production."""
+        if self.app_env in ("staging", "production"):
+            if (
+                self.jwt_secret_key == "CHANGE_ME_LOCAL_DEV_ONLY"
+                or len(self.jwt_secret_key) < 32
+            ):
+                raise ValueError(
+                    "JWT_SECRET_KEY must be replaced with a secret of at least 32 characters in staging/production."
+                )
+            if "*" in self.cors_origins:
+                raise ValueError(
+                    "Wildcard '*' CORS origins are forbidden when credentials are enabled in staging/production."
+                )
+        return self
 
 
 @lru_cache

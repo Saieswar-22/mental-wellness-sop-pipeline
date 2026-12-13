@@ -33,6 +33,11 @@ mental-wellness-crisis-response/
 - [Architecture Overview](docs/architecture.md)
 - [Decisions and Assumptions Register](docs/decisions-and-assumptions.md)
 - [Authoritative Source Register](docs/source-register.md)
+- [Operator Manual](docs/OPERATOR_MANUAL.md)
+- [Administrator Manual](docs/ADMINISTRATOR_MANUAL.md)
+- [Reviewer Manual](docs/REVIEWER_MANUAL.md)
+- [Developer Manual](docs/DEVELOPER_MANUAL.md)
+- [Deployment Guide](docs/DEPLOYMENT_GUIDE.md)
 
 ## Environment Variables
 
@@ -100,7 +105,17 @@ npm run test:e2e
 - Groq live inference is optional and not exercised in CI/offline mode unless `LLM_PROVIDER=groq` and `GROQ_API_KEY` are configured.
 - Production cloud deployment (AWS Amplify / backend hosting or Vercel + Render + Neon) and Typer CLI / user manuals remain scheduled for upcoming phases before deployment.
 
+## CLI Quick Usage (`mw-sop`)
+
+```powershell
+Set-Location backend
+.\.venv\Scripts\mw-sop.exe --help
+.\.venv\Scripts\mw-sop.exe version
+.\.venv\Scripts\mw-sop.exe health
+.\.venv\Scripts\mw-sop.exe db status
+```
+
 ## Current Status
 
-- **Phases 0–8:** Complete and verified (Backend FastAPI + PostgreSQL + 5 Agents + Controlled SOPs + FAISS RAG + React Frontend + Full-Stack Playwright E2E Hardening).
-- **Next Phase:** CLI, Operational Manuals & Deployment Preparation (see [docs/IMPLEMENTATION_PROGRESS.md](docs/IMPLEMENTATION_PROGRESS.md) and [docs/AI_HANDOVER.md](docs/AI_HANDOVER.md)).
+- **Phases 0–9:** Complete (FastAPI + PostgreSQL + 5 Agents + Controlled SOPs + FAISS RAG + React UI + Playwright E2E + `mw-sop` Typer CLI + Manuals + Docker/Deployment Readiness).
+- **Pending Approval:** Production Deployment (see [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) — do not provision paid cloud resources until explicitly approved).

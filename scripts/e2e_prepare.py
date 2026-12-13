@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -14,6 +15,8 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 E2E_DB_NAME = os.environ.get("E2E_DB_NAME", "mental_wellness_sop_e2e")
+if not re.fullmatch(r"[A-Za-z0-9_]+", E2E_DB_NAME):
+    raise ValueError(f"Invalid E2E_DB_NAME identifier: {E2E_DB_NAME!r}")
 PG_ADMIN_URL = os.environ.get(
     "E2E_PG_ADMIN_URL",
     "postgresql+psycopg://postgres:postgres@localhost:5432/postgres",

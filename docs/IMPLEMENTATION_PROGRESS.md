@@ -16,8 +16,8 @@
 | Phase 6 | Incident workflow and human review | Complete | `Incident`, `ProposedResponse`, `HumanReview`, Alembic `0005_phase6_incident_workflow`, `/api/incidents` & `/api/reviews`, human review gate, activity timeline, 94/94 passing (incl. live PostgreSQL) |
 | Phase 7 | Frontend | Complete | React + TypeScript + Vite + Tailwind UI (`frontend/`), RBAC navigation & guards, 4-step Incident Wizard, 7-tab Incident Detail, Agent Execution View, Reviewer-only Human Review Workspace, Admin-only 14-section SOP/RAG UI, Reports/Audit/Users/Settings, 12/12 Vitest tests + TypeScript production build + 94/94 backend tests passing |
 | Phase 8 | Full-stack integration & E2E hardening | Complete | Live PostgreSQL + FastAPI (`18000`) + Vite (`15173`) + Chromium Playwright E2E (7/7 passed), accessibility/responsive fixes, Vitest (12/12 passed), `tsc -b && vite build` clean, backend pytest + live PostgreSQL (94/94 passed), `alembic check` clean |
-| Phase 9 | CLI, reporting, and documentation | Pending | Typer CLI, structured report exports, operator/reviewer/admin manuals, AI interaction log |
-| Phase 10 | Deployment | Pending | AWS Amplify + AWS backend, or Vercel + Render + Neon fallback |
+| Phase 9 | Finalization, CLI, documentation & deployment prep | Complete | Typer CLI (`mw-sop` + 5 CLI/security tests), Operator/Admin/Reviewer/Developer/Deployment manuals, `backend/Dockerfile`, `infrastructure/docker-compose.yml`, `frontend/amplify.yml`, production secret/CORS validation, 99/99 backend tests + 12/12 Vitest + 7/7 Playwright E2E passing |
+| Phase 10 | Deployment | Pending | Explicit deployment plan approval required prior to provisioning cloud resources |
 
 ## Phase 0 Checklist
 
@@ -97,6 +97,11 @@
   - **Frontend Unit Tests (`cd frontend && npm test`):** **12 passed, 0 failed** across 3 files.
   - **Frontend Production Build (`cd frontend && npm run build`):** `tsc -b && vite build` clean (`dist/index.html`, `23.34 kB` CSS, `449.31 kB` JS bundle).
   - **Backend Suite + Alembic (`pytest -v`, `alembic current`, `alembic check` with live PostgreSQL):** **94 passed, 0 failed, 0 skipped, 0 warnings**; Alembic head `0005_phase6_incident_workflow` with no schema drift.
+- **Phase 9 Finalization, CLI & Deployment Readiness:**
+  - **Backend + CLI Suite + Live PostgreSQL:** **99 passed, 0 failed, 0 skipped, 0 warnings** (includes `tests/test_cli.py` CLI RBAC/health/db/rag/workflow & staging/production config validator tests).
+  - **Frontend Unit Tests + Production Build:** **12 passed, 0 failed**; `tsc -b && vite build` clean.
+  - **Playwright Browser E2E:** **7 passed, 0 failed** (`31.5s`) against live PostgreSQL, FastAPI, Vite, and Chromium.
+  - **Alembic Verification:** `0005_phase6_incident_workflow (head)`, `alembic check` clean.
 
 ## Phase 7 Checklist
 
@@ -120,6 +125,15 @@
 - [x] Rerun Vitest (`12/12`), production build (`tsc -b && vite build`), backend pytest + live PostgreSQL (`94/94`), and `alembic check`
 - [x] Document Windows PowerShell startup, env vars, and test commands in `README.md`, `docs/IMPLEMENTATION_PROGRESS.md`, and `docs/AI_HANDOVER.md`
 
+## Phase 9 Checklist
+
+- [x] Implement Typer CLI (`backend/app/cli.py`, registered as `mw-sop` in `backend/pyproject.toml`): `version`, `health`, `db status`, `db migrate`, `rag status|index|rebuild|verify`, `workflow run-synthetic`
+- [x] Add automated CLI & production config security tests (`backend/tests/test_cli.py`)
+- [x] Complete security review and enforce staging/production JWT secret & non-wildcard CORS validation (`backend/app/core/config.py`)
+- [x] Prepare deployment-independent manifests (`backend/Dockerfile`, `backend/.dockerignore`, `infrastructure/docker-compose.yml`, `frontend/amplify.yml`) without provisioning paid cloud resources
+- [x] Create `docs/OPERATOR_MANUAL.md`, `docs/ADMINISTRATOR_MANUAL.md`, `docs/REVIEWER_MANUAL.md`, `docs/DEVELOPER_MANUAL.md`, and `docs/DEPLOYMENT_GUIDE.md`
+- [x] Update `README.md`, `docs/architecture.md`, `docs/IMPLEMENTATION_PROGRESS.md`, and `docs/AI_HANDOVER.md`, and run complete regression verification
+
 ## Next Steps
 
-1. Proceed to **Phase 9 — CLI, Reporting Extensions, and Operational Manuals** (Typer CLI, CSV/PDF report exports, operator/reviewer/admin manuals, AI interaction log export, and pre-deployment checks).
+1. Await explicit user sign-off on deployment target (`AWS Amplify + container backend` vs `Vercel + Render + Neon`), confirmed jurisdiction/organization settings (`OD-001`–`OD-003`), and cloud cost budgets/billing alerts before beginning **Phase 10 — Deployment**.

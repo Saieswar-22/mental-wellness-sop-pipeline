@@ -124,3 +124,8 @@ Enforced server-side via `backend/app/core/permissions.py`:
 - **Vector Index & Similarity Metric:** `faiss.IndexFlatIP` over L2-normalized `float32` vectors (`cosine_ip`), filtered by `RAG_SIMILARITY_THRESHOLD=0.30` and `RAG_TOP_K=5`.
 - **Storage & Rebuildability:** FAISS binary (`index.faiss`), SHA-256 checksum manifest (`manifest.json`), and `active.json` pointer persist through `IndexStorageBackend` (`LocalFilesystemIndexStorage` under `FAISS_INDEX_PATH`, replaceable with cloud object storage in Phase 10). Authoritative chunk text and metadata persist in `sop_chunks` (PostgreSQL) so indexes are 100% rebuildable.
 - **Published-Only Enforcement:** Ingestion (`ingest_published_sops`) and retrieval (`FAISSSOPRetriever`) filter strictly on `SOPVersion.status == "published"` and `SOP.is_archived == False`. Historical retrieval citations persist in `retrieved_chunks`.
+
+## 7. CLI & Deployment-Independent Architecture
+
+- **Typer CLI (`mw-sop`):** Implemented in `backend/app/cli.py` and registered via `[project.scripts]` (`backend/pyproject.toml`). Exposes `version`, `health`, `db status`, `db migrate`, `rag status|index|rebuild|verify`, and `workflow run-synthetic`, sharing backend services, RBAC permission checks, and redacted JSON/safe output.
+- **Container & Static Build Separation:** `backend/Dockerfile` builds a non-root Python 3.12 FastAPI + RAG + CLI container with `/health` check and persistent `/app/data/*` mounts; `frontend/amplify.yml` and `VITE_API_BASE_URL` target decoupled static SPA hosting; `backend/app/core/config.py` blocks placeholder JWT secrets and wildcard CORS when `APP_ENV` is `staging` or `production`.
