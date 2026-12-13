@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mental-wellness-sop-backend"
+version = "0.1.0"
+description = "Backend API, agent orchestrator, RAG pipeline, and CLI for the Mental Wellness Crisis Response SOP Pipeline."
+readme = "../README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "pydantic>=2.10,<3.0",
+  "pydantic-settings>=2.6,<3.0",
+]
+
+[project.optional-dependencies]
+api = [
+  "fastapi>=0.115,<1.0",
+  "uvicorn[standard]>=0.32,<1.0",
+  "sqlalchemy>=2.0,<3.0",
+  "alembic>=1.14,<2.0",
+  "psycopg[binary]>=3.2,<4.0",
+  "python-jose[cryptography]>=3.3,<4.0",
+  "passlib[bcrypt]>=1.7,<2.0",
+  "python-multipart>=0.0.12",
+  "typer>=0.15,<1.0",
+  "httpx>=0.27,<1.0",
+]
+rag = [
+  "sentence-transformers>=3.0",
+  "faiss-cpu>=1.8",
+  "pymupdf>=1.24",
+]
+dev = [
+  "pytest>=8.0",
+  "httpx>=0.27,<1.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

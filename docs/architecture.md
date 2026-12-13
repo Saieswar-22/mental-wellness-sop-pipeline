@@ -1,0 +1,117 @@
+# Architecture Overview
+
+## 1. System Boundary and Purpose
+
+The **Mental Wellness Crisis Response SOP Pipeline** is a workflow, documentation, and procedural support system for authorized organizational staff. It is explicitly non-clinical: it structures incident intake, highlights operational flags and missing information using a transparent rubric, retrieves passages solely from approved and published Standard Operating Procedures (SOPs), drafts a proposed procedural response plan, and enforces mandatory human review before finalization.
+
+## 2. Logical Architecture
+
+```text
++-----------------------------------------------------------------------+
+| Frontend (React + TypeScript + Tailwind CSS)                          |
+| - Dashboard, Incident Workspace, Agent Execution, Human Review        |
+| - Admin-only SOP Editor, Reports & Audit Trail, Admin Settings        |
++-----------------------------------+-----------------------------------+
+                                    | HTTPS / JSON REST API
+                                    v
++-----------------------------------------------------------------------+
+| Backend API Layer (FastAPI + Pydantic)                                |
+| - /api/auth, /api/users, /api/incidents, /api/workflows, /api/agents  |
+| - /api/reviews, /api/sops, /api/sop-versions, /api/sop-references     |
+| - /api/rag, /api/reports, /api/audit, /api/settings                   |
+| - Server-side RBAC enforcement (backend/app/core/permissions.py)      |
++-----------------------------------+-----------------------------------+
+                                    |
+        +---------------------------+---------------------------+
+        |                           |                           |
+        v                           v                           v
++---------------+         +-------------------+       +-----------------+
+| Orchestrator  |         | SOP & RAG Engine  |       | Audit & Reports |
+| & 5 Agents    |         | - Structured SOPs |       | - Immutable     |
+| - Intake      |-------->| - PyMuPDF extract |       |   AuditEvents   |
+| - Triage      |         | - SentenceTransf. |       | - Exportable    |
+| - Retrieval   |         | - FAISS index     |       |   Reports       |
+| - Planning    |         +-------------------+       +-----------------+
+| - Audit       |
++-------+-------+
+        |
+        v
++-----------------------------------+
+| LLM Provider Abstraction          |
+| - DeterministicMockProvider       |
+| - GroqProvider (env-configured)   |
++-----------------------------------+
+        |
+        v
++-----------------------------------+
+| Persistence & Storage             |
+| - PostgreSQL (SQLAlchemy+Alembic) |
+| - Object/File Storage Interface   |
++-----------------------------------+
+```
+
+## 3. Incident Workflow State Machine
+
+All incident workflow transitions are centrally validated in `backend/app/schemas/workflow.py` (and enforced by the backend service layer). The frontend cannot arbitrarily assign statuses.
+
+### Allowed States
+
+- `draft`: Initial incident record being authored by an Incident Operator.
+- `submitted`: Validated incident submitted for AI-assisted procedural processing.
+- `processing`: Orchestrator is actively executing the 5-agent pipeline.
+- `needs_information`: Intake or Triage detected missing or contradictory fields requiring operator clarification.
+- `awaiting_human_review`: Pipeline produced a proposed response plan; awaiting Reviewer decision.
+- `revision_requested`: Reviewer requested changes or additional information; returns to operator/processing.
+- `approved_by_reviewer`: Reviewer approved the proposed procedural plan with rationale.
+- `rejected_by_reviewer`: Reviewer rejected the proposed plan.
+- `finalized`: Authorized completion state reachable **only** after `approved_by_reviewer`.
+- `closed`: Case archived/closed after finalization or rejection.
+- `processing_failed`: Technical/provider failure during orchestration; recoverable via retry back to `processing`.
+
+### Transition Map
+
+| From | Allowed Targets |
+| --- | --- |
+| `draft` | `submitted` |
+| `submitted` | `processing` |
+| `processing` | `needs_information`, `awaiting_human_review`, `processing_failed` |
+| `needs_information` | `submitted`, `processing` |
+| `awaiting_human_review` | `approved_by_reviewer`, `rejected_by_reviewer`, `revision_requested` |
+| `revision_requested` | `submitted`, `processing` |
+| `approved_by_reviewer` | `finalized` |
+| `rejected_by_reviewer` | `closed`, `revision_requested` |
+| `finalized` | `closed` |
+| `processing_failed` | `processing`, `submitted` |
+| `closed` | *(terminal)* |
+
+## 4. SOP Lifecycle State Machine
+
+`draft` -> `review` -> `approved` -> `published` -> `archived`
+
+Key invariants:
+- Only **Administrator** users can create, edit, submit for review, approve, publish, or archive SOPs.
+- `published` SOP versions are immutable; editing creates a new `draft` version.
+- Only `published` versions with successful RAG indexing are eligible for retrieval in new workflows.
+- `archived` versions remain linked to historical incidents but are excluded from new workflow retrieval.
+
+## 5. Role & Permission Matrix
+
+Enforced server-side via `backend/app/core/permissions.py`:
+
+| Permission | Administrator | Incident Operator | Reviewer | Auditor |
+| --- | :---: | :---: | :---: | :---: |
+| `users:manage` | Yes | No | No | No |
+| `settings:manage` | Yes | No | No | No |
+| `sop:create` / `sop:edit` / `sop:review` / `sop:approve` / `sop:publish` / `sop:archive` | Yes | No | No | No |
+| `sop:read_published` | Yes | Yes | Yes | Yes |
+| `sop:read_all_versions` | Yes | No | No | Yes |
+| `sop:export_pdf` | Yes | No | No | No |
+| `rag:manage` | Yes | No | No | No |
+| `incident:create` / `incident:update_own` / `incident:submit` / `incident:run_workflow` | Yes | Yes | No | No |
+| `incident:read` | Yes | Yes (scoped) | Yes | Yes |
+| `review:decide` (`approve` / `reject` / `request_revision`) | No* | No | Yes | No |
+| `incident:finalize` | Yes | Yes | Yes | No |
+| `reports:read` / `reports:export` | Yes | No | Yes | Yes |
+| `audit:read` | Yes | No | No | Yes |
+
+*\*Note: Keeping SOP approval/publishing (`Administrator`) separate from incident response review (`Reviewer`) enforces separation of duties per blueprint Section 4.2. See `docs/decisions-and-assumptions.md`.*
