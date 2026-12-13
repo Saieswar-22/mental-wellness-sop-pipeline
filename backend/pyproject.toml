@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "mental-wellness-sop-backend"
 version = "0.1.0"
 description = "Backend API, agent orchestrator, RAG pipeline, and CLI for the Mental Wellness Crisis Response SOP Pipeline."
-readme = "../README.md"
+readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
   "pydantic>=2.10,<3.0",
@@ -21,7 +21,8 @@ api = [
   "alembic>=1.14,<2.0",
   "psycopg[binary]>=3.2,<4.0",
   "python-jose[cryptography]>=3.3,<4.0",
-  "passlib[bcrypt]>=1.7,<2.0",
+  "bcrypt>=4.1,<5.0",
+  "email-validator>=2.1,<3.0",
   "python-multipart>=0.0.12",
   "typer>=0.15,<1.0",
   "httpx>=0.27,<1.0",
@@ -34,7 +35,12 @@ rag = [
 dev = [
   "pytest>=8.0",
   "httpx>=0.27,<1.0",
+  "httpx2>=2.0",
 ]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

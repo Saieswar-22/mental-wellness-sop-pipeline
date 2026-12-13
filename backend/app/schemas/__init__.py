@@ -12,6 +12,15 @@ from app.schemas.agents import (
     TriageAgentOutput,
 )
 from app.schemas.audit import AuditEventCreate, AuditEventResponse
+from app.schemas.health import DatabaseHealth, HealthResponse
+from app.schemas.setting import SystemSettingResponse, SystemSettingUpdate
+from app.schemas.user import (
+    LoginRequest,
+    TokenResponse,
+    UserCreate,
+    UserResponse,
+    UserRoleUpdate,
+)
 from app.schemas.common import (
     AgentExecutionStatus,
     AgentName,
@@ -53,6 +62,8 @@ __all__ = [
     "AuditAgentOutput",
     "AuditEventCreate",
     "AuditEventResponse",
+    "DatabaseHealth",
+    "HealthResponse",
     "HumanReviewCreate",
     "HumanReviewResponse",
     "INCIDENT_WORKFLOW_TRANSITIONS",
@@ -63,6 +74,7 @@ __all__ = [
     "IncidentUpdate",
     "IntakeAgentOutput",
     "InvalidTransitionError",
+    "LoginRequest",
     "OperationalFlag",
     "ProceduralStep",
     "ProviderMode",
@@ -81,7 +93,13 @@ __all__ = [
     "SOP_LIFECYCLE_TRANSITIONS",
     "STANDARD_SOP_SECTIONS",
     "SourceReference",
+    "SystemSettingResponse",
+    "SystemSettingUpdate",
+    "TokenResponse",
     "TriageAgentOutput",
+    "UserCreate",
+    "UserResponse",
+    "UserRoleUpdate",
     "validate_incident_transition",
     "validate_sop_transition",
 ]

@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mw_sop_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-mental_wellness_sop}
+    ports:
+      - "5433:5432"
+    volumes:
+      - mw_sop_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres -d mental_wellness_sop" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mw_sop_pgdata:

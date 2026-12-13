@@ -1,0 +1,60 @@
+"""Application configuration loaded from environment variables."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Literal, Optional
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Central environment-driven configuration."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # Application
+    app_name: str = "Mental Wellness Crisis Response SOP Pipeline"
+    app_env: Literal["local", "test", "staging", "production"] = "local"
+    debug: bool = False
+    log_level: str = "INFO"
+
+    # Database (PostgreSQL)
+    database_url: str = (
+        "postgresql+psycopg://postgres:postgres@localhost:5432/mental_wellness_sop"
+    )
+
+    # Security & Authentication
+    jwt_secret_key: str = Field(default="CHANGE_ME_LOCAL_DEV_ONLY", min_length=16)
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = Field(default=60, ge=5, le=1440)
+    cors_origins: list[str] = Field(
+        default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
+    )
+
+    # AI Provider Selection (Mock mode is mandatory default)
+    llm_provider: Literal["mock", "groq"] = "mock"
+    groq_api_key: Optional[str] = None
+    groq_model: str = "llama-3.3-70b-versatile"
+    groq_timeout_seconds: int = Field(default=30, ge=1, le=120)
+
+    # RAG & Storage
+    storage_backend: Literal["local", "s3"] = "local"
+    local_storage_path: str = "./data/storage"
+    faiss_index_path: str = "./data/faiss_index"
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+
+    # Configurable Open Governance Settings (OD-001, OD-002)
+    jurisdiction: str = "UNSPECIFIED"
+    organization_type: str = "UNSPECIFIED"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return cached application settings instance."""
+    return Settings()

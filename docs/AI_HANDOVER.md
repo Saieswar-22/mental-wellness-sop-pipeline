@@ -1,8 +1,8 @@
 # AI Handover Notes
 
 **Last Updated:** 2026-12-13  
-**Current Phase:** Phase 0 — Project setup and specification (Complete)  
-**Next Phase:** Phase 1 — Backend foundation
+**Current Phase:** Phase 1 — Backend foundation (Complete)  
+**Next Phase:** Phase 2 — Provider abstraction and mock mode
 
 ## Working Rules for Any AI Tool
 
@@ -10,26 +10,30 @@
 2. Treat `docs/project-blueprint.md` as the single source of truth. Record any deviation or open decision in `docs/decisions-and-assumptions.md`.
 3. Work incrementally one phase at a time; run tests after each phase and update `docs/IMPLEMENTATION_PROGRESS.md` and this file.
 4. Keep all dependencies standard (Python, FastAPI, SQLAlchemy, Pydantic, Typer, React, TypeScript, Tailwind CSS, Git). Do **not** introduce MCP, LangChain, or LangGraph.
-5. Never commit `.env`, real credentials, or real personal/incident data. Use synthetic data only.
+5. Never commit `.env`, `.venv/`, local databases, real credentials, or real personal/incident data. Use synthetic data only.
 
 ## Current Implementation State
 
-- Git repository initialized on branch `main`.
-- Core documentation and directory structure created (`frontend/`, `backend/`, `docs/`, `ai_interaction_log/`, `synthetic_data/`, `scripts/`, `infrastructure/`).
-- Open/configurable decisions documented in `docs/decisions-and-assumptions.md` (`OD-001` Jurisdiction, `OD-002` Organization Type, `OD-003` AWS runtime/storage, `OD-004` Auth provider, `OD-005` License).
-- Phase 0 schemas, workflow transitions, and RBAC permission matrix implemented under `backend/app/schemas/` and `backend/app/core/permissions.py`.
+- **Phase 0 (Complete, committed at `c65ad86`):** Repo layout, blueprint docs, `docs/architecture.md`, `docs/decisions-and-assumptions.md`, `docs/source-register.md`, RBAC permission matrix (`backend/app/core/permissions.py`), workflow state machines (`backend/app/schemas/workflow.py`), and Pydantic v2 schemas (`backend/app/schemas/`).
+- **Phase 1 (Complete):**
+  - `backend/.venv` created with `backend[api,dev]` installed (uses direct `bcrypt` instead of `passlib` for Python 3.12 compatibility, `CD-010`; `httpx2>=2.0` added to `dev` to resolve Starlette 1.10 `TestClient` deprecation warning, `CD-011`).
+  - Config, redacted JSON logging, and replaceable JWT/bcrypt auth service (`backend/app/core/config.py`, `logging.py`, `security.py`).
+  - SQLAlchemy engine/session/health probe and ORM models (`users`, `audit_events`, `system_settings` in `backend/app/db/`).
+  - Alembic configured (`backend/alembic.ini`, `backend/alembic/env.py`, `backend/alembic/versions/0001_phase1_foundation.py`).
+  - FastAPI app (`backend/app/main.py`) with `/health`, `/api/auth`, `/api/users`, `/api/settings`, `/api/audit`, `/api/reports`, and RBAC-guarded routes for `/api/sops` (Admin-only writes returning Phase 4 `501`), `/api/incidents` (Admin/Operator writes returning Phase 6 `501`), and `/api/reviews/{id}/decide` (Reviewer-only returning Phase 6 `501`).
+  - `infrastructure/docker-compose.local.yml` added for local PostgreSQL 16.
+  - Live PostgreSQL verification confirmed by user: **54 passed, 0 failed** (including `test_postgres_live_migration_and_connectivity`).
 
-## Environment Notes
+## Environment Configuration Notes
 
-- Python `3.12.5`, Node `v20.20.2`, npm `10.8.2`, Git `2.56.1`, Docker `29.10.1` detected on Windows.
-- Python already has `pydantic 2.14.2`, `pydantic-settings 2.10.1`, `faiss-cpu 1.15.1`, `sentence-transformers 6.2.0`, `pymupdf 2.1`, `typer 0.25.1`, `uvicorn 0.35.0`, `passlib 1.7.4`, `python-jose 3.5.0`, `bcrypt 4.3.0`.
-- `fastapi`, `sqlalchemy`, `alembic`, `psycopg[binary]` (or `psycopg2-binary`), and `pytest` will need to be installed into a project virtual environment in Phase 1 (verify `python -m venv` / `pip` before Phase 1).
+- Local PostgreSQL runs on `localhost:5432` (when testing live migrations with `TEST_POSTGRES_URL`, ensure target database exists, e.g. via `infrastructure/docker-compose.local.yml` or local PostgreSQL instance).
+- `LLM_PROVIDER=mock` remains the default; `GROQ_API_KEY` is optional and unset in tests.
 
-## Exact Next Task (Phase 1 — Backend Foundation)
+## Exact Next Task (Phase 2 — Provider Abstraction and Mock Mode)
 
-1. Summarize intended Phase 1 changes, files, and dependencies (per Blueprint Section 19.3).
-2. Set up `backend/.venv` (or document/install `fastapi`, `sqlalchemy`, `alembic`, `psycopg`, `pytest`, `httpx`).
-3. Implement `backend/app/core/config.py`, `backend/app/core/security.py`, `backend/app/core/logging.py`.
-4. Implement SQLAlchemy session & base models (`User`, `Role`, `AuditEvent`, etc.) and Alembic migrations.
-5. Implement `/api/auth` (login, current user) and `/health` endpoint with server-side RBAC enforcement.
-6. Add Phase 1 tests covering health check, DB migrations, auth, and permitted/forbidden endpoints per role, then commit.
+1. Summarize intended Phase 2 changes, files, and dependencies (Blueprint Section 19.3).
+2. Define `LLMProvider` base interface (`backend/app/providers/base.py`).
+3. Implement `DeterministicMockProvider` (`backend/app/providers/mock_provider.py`) with repeatable, clearly labeled simulated outputs (`is_simulated=True`, zero API keys/internet required).
+4. Implement `GroqProvider` (`backend/app/providers/groq_provider.py`) reading `GROQ_API_KEY` and `GROQ_MODEL` from settings with timeout/rate-limit/schema validation handling.
+5. Add provider factory/DI selector (`backend/app/providers/factory.py`) and provider unit tests verifying identical contracts and output validation across both modes.
+6. Update `docs/IMPLEMENTATION_PROGRESS.md` and this file, run full `pytest`, and commit.

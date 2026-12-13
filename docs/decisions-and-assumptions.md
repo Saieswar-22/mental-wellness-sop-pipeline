@@ -15,6 +15,8 @@ This document records confirmed architectural decisions, open/configurable decis
 | CD-007 | Test Data Policy | Synthetic data and fictional identities only; zero real personal/student/patient data | Blueprint Section 1.2, 13 |
 | CD-008 | CLI | Typer CLI sharing the backend service layer | Blueprint Section 12 |
 | CD-009 | Phase 0 Testing | Phase 0 schemas, workflow transitions, and RBAC permission matrices use `unittest`-compatible tests runnable with stdlib `unittest` as well as `pytest` once installed in Phase 1 | Keeps Phase 0 offline-verifiable without external installs |
+| CD-010 | Password Hashing | Use `bcrypt` directly instead of `passlib[bcrypt]` in `backend/app/core/security.py` | Avoids `passlib` incompatibility with `bcrypt>=4.1` on Python 3.12 while maintaining standard bcrypt hashing |
+| CD-011 | TestClient HTTPX | Include `httpx2>=2.0` in `backend[dev]` optional dependencies | Starlette 1.10+ deprecates `httpx` in `TestClient` in favor of `httpx2`; `httpx` remains in `api` for async/sync runtime HTTP calls |
 
 ## 2. Open / Configurable Decisions (Do Not Guess)
 
