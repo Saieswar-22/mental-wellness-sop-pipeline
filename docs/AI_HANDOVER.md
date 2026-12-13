@@ -1,8 +1,8 @@
 # AI Handover Notes
 
 **Last Updated:** 2026-12-13  
-**Current Phase:** Phase 2 — Provider abstraction and mock mode (Complete)  
-**Next Phase:** Phase 3 — Agent pipeline
+**Current Phase:** Phase 3 — Agent pipeline (Complete)  
+**Next Phase:** Phase 4 — SOP management
 
 ## Working Rules for Any AI Tool
 
@@ -14,30 +14,28 @@
 
 ## Current Implementation State
 
-- **Phase 0 (Complete, committed at `c65ad86`):** Repo layout, blueprint docs, `docs/architecture.md`, `docs/decisions-and-assumptions.md`, `docs/source-register.md`, RBAC permission matrix (`backend/app/core/permissions.py`), workflow state machines (`backend/app/schemas/workflow.py`), and Pydantic v2 schemas (`backend/app/schemas/`).
-- **Phase 1 (Complete, committed at `5160d7d`):** FastAPI foundation, config, redacted JSON logging, JWT/bcrypt auth, PostgreSQL/SQLAlchemy models, Alembic (`0001_phase1_foundation`), `/health`, RBAC routes, `httpx2` TestClient fix (`CD-011`). Verified `54 passed, 0 failed` on host PostgreSQL.
-- **Phase 2 (Complete):**
-  - `backend/app/providers/base.py`: `LLMProvider` ABC, `LLMRequest`, `LLMResponse`, `compute_prompt_hash`, `parse_and_validate_json`, and typed provider exceptions (`ProviderConfigurationError`, `ProviderTimeoutError`, `ProviderRateLimitError`, `ProviderUnavailableError`, `ProviderResponseValidationError`).
-  - `backend/app/providers/mock_provider.py`: `DeterministicMockProvider` (offline, zero-credential, deterministic outputs marked `is_simulated=True` and `[SIMULATED MOCK OUTPUT]`).
-  - `backend/app/providers/groq_provider.py`: `GroqProvider` using `httpx.Client` against Groq chat completions with `GROQ_API_KEY` & `GROQ_MODEL`, fence stripping, schema validation, and safe error handling.
-  - `backend/app/providers/factory.py` + `GET /api/settings/provider-status` (non-secret provider metadata for authenticated users).
-  - Phase 2 test suite: `14/14` provider tests passing (`67 passed, 1 skipped` full offline suite with 0 warnings).
-  - Per Phase 2 boundary instructions, no agent or orchestrator modules (`backend/app/agents/`, `backend/app/orchestration/`) have been implemented yet.
+- **Phase 0 (`c65ad86`):** Repo layout, blueprint docs, architecture, decision register, RBAC permission matrix, workflow state machines, and Pydantic v2 schemas.
+- **Phase 1 (`5160d7d`):** FastAPI foundation, config, redacted JSON logging, JWT/bcrypt auth, PostgreSQL/SQLAlchemy models, Alembic (`0001_phase1_foundation`), `/health`, RBAC routes, `httpx2` TestClient fix (`CD-011`).
+- **Phase 2 (`9a235f3`):** `LLMProvider` contract, `DeterministicMockProvider`, `GroqProvider`, provider factory, and `GET /api/settings/provider-status`.
+- **Phase 3 (Complete):**
+  - `backend/app/schemas/pipeline.py`: Typed input/output/result schemas (`IntakeAgentInput`, `TriageAgentInput`, `SOPRetrievalAgentInput`, `ResponsePlanningAgentInput`, `AuditAgentInput`, `AgentExecutionSummary`, `PipelineRunResult`).
+  - `backend/app/agents/rubric.py`: Versioned non-clinical operational rubric (`rubric-v1`, explicit `NON_CLINICAL_RUBRIC_DISCLAIMER`, deterministic `evaluate_operational_rubric`).
+  - `backend/app/agents/`: `BaseAgent` (`base.py`), `IntakeAgent` (`intake_agent.py`), `TriageAgent` (`triage_agent.py`), `SOPRetrievalAgent` + `SOPRetriever` protocol (`sop_retrieval_agent.py`), `ResponsePlanningAgent` (`response_planning_agent.py`), `AuditAgent` (`audit_agent.py`).
+  - `backend/app/orchestration/orchestrator.py`: `PipelineOrchestrator` coordinating strict stage order, transient retries, human review gate enforcement (`HumanReviewGateError`), and audit logging.
+  - `backend/app/db/models/agent_execution.py` + Alembic `0002_phase3_agent_pipeline`: `WorkflowRun`, `AgentExecution`, `AgentOutput`.
+  - `backend/app/api/routes/agents.py`: `POST /api/agents/run-synthetic` (`Permission.INCIDENT_RUN_WORKFLOW`) and `GET /api/agents/workflows/{trace_id}` (`Permission.INCIDENT_READ`).
+  - Full test suite: **77 passed, 1 skipped, 0 failed, 0 warnings** (`test_postgres_live_migration_and_connectivity` skipped when `TEST_POSTGRES_URL` is unset).
 
 ## Environment Configuration Notes
 
-- Local PostgreSQL runs on `localhost:5432` (when testing live migrations with `TEST_POSTGRES_URL`, ensure target database exists, e.g. via `infrastructure/docker-compose.local.yml` or local PostgreSQL instance).
+- Local PostgreSQL runs on `localhost:5432`. Run `alembic upgrade head` (and optionally `pytest` with `TEST_POSTGRES_URL` set) on host PostgreSQL to apply migration `0002_phase3_agent_pipeline`.
 - `LLM_PROVIDER=mock` remains the default; `GROQ_API_KEY` is optional and unset in tests.
 
-## Exact Next Task (Phase 3 — Agent Pipeline)
+## Exact Next Task (Phase 4 — SOP Management)
 
-1. Summarize intended Phase 3 changes, files, and dependencies (Blueprint Section 19.3).
-2. Implement base agent abstraction (`backend/app/agents/base.py`).
-3. Implement the five specialized agents:
-   - `IntakeAgent` (`backend/app/agents/intake_agent.py`)
-   - `TriageAgent` (`backend/app/agents/triage_agent.py`) with documented, versioned non-clinical rubric (`rubric-v1`)
-   - `SOPRetrievalAgent` (`backend/app/agents/sop_retrieval_agent.py`) interface (returning explicit no-result state until Phase 5 RAG is wired)
-   - `ResponsePlanningAgent` (`backend/app/agents/response_planning_agent.py`)
-   - `AuditAgent` (`backend/app/agents/audit_agent.py`)
-4. Implement the Python `Orchestrator` (`backend/app/orchestration/orchestrator.py`) controlling execution order, retries/failure handling, provider metadata persistence, and database execution records (`AgentExecution`, `AgentOutput` via Alembic migration `0002`).
-5. Add synthetic scenario tests running end-to-end through the orchestrator in mock mode, update docs, run `pytest`, and commit.
+1. Summarize intended Phase 4 changes, files, and dependencies (Blueprint Section 19.3).
+2. Implement normalized SOP ORM models (`SOP`, `SOPVersion`, `SOPSection`, `SOPReference`, `SOPApproval`) and Alembic migration `0003_phase4_sop_management`.
+3. Implement Administrator-only SOP management service and routes (`/api/sops`, `/api/sop-versions`, `/api/sop-references`) supporting the 14-section controlled template, `Draft -> Review -> Approved -> Published -> Archived` lifecycle, immutable published versions, and new-draft cloning when editing a published SOP.
+4. Implement PDF export (PyMuPDF / FPDF or clean PDF generator without unsupported claims) and lifecycle audit trail events.
+5. Seed synthetic/placeholder SOP templates (`MW-001`..`MW-008` marked draft/authoritative-review-pending as appropriate) and add comprehensive RBAC + immutability + versioning tests.
+6. Update `docs/IMPLEMENTATION_PROGRESS.md` and this file, run `pytest`, and commit.

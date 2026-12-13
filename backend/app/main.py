@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
+    agents,
     audit,
     auth,
     health,
@@ -51,6 +52,7 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
     application.include_router(sops.router)
     application.include_router(incidents.router)
     application.include_router(reviews.router)
+    application.include_router(agents.router)
 
     logger.info(
         "FastAPI application initialized",

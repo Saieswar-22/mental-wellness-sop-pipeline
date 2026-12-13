@@ -10,7 +10,7 @@
 | Phase 0 | Project setup and specification | Complete | Repo, blueprint, docs, Pydantic schemas, workflow states, RBAC matrix, 14/14 unit tests passing |
 | Phase 1 | Backend foundation | Complete | FastAPI, config, logging, SQLAlchemy models, Alembic (`0001_phase1_foundation`), JWT auth, server-side RBAC, `/health`, 54/54 verified (including live PostgreSQL) |
 | Phase 2 | Provider abstraction and mock mode | Complete | `LLMProvider`, `DeterministicMockProvider`, `GroqProvider`, factory DI, `/api/settings/provider-status`, 14/14 provider tests passing |
-| Phase 3 | Agent pipeline | Pending | 5 agents + orchestrator + persisted execution records |
+| Phase 3 | Agent pipeline | Complete | 5 agents, `rubric-v1`, `PipelineOrchestrator`, Alembic `0002_phase3_agent_pipeline`, `/api/agents`, 77 passed / 1 live-PG skipped |
 | Phase 4 | SOP management | Pending | SOP/version models, admin-only editor APIs, lifecycle, PDF export, audit |
 | Phase 5 | RAG | Pending | Ingestion, section-aware chunking, Sentence Transformers, FAISS, citation validation |
 | Phase 6 | Incident workflow and human review | Pending | Intake APIs, workflow transitions, review queue, human approval gate |
@@ -46,13 +46,24 @@
 - [x] Add provider factory (`backend/app/providers/factory.py`) and read-only non-secret `GET /api/settings/provider-status` endpoint
 - [x] Add Phase 2 provider contract and error-handling tests (`backend/tests/test_providers.py`)
 
+## Phase 3 Checklist
+
+- [x] Implement typed pipeline I/O schemas (`backend/app/schemas/pipeline.py`) and documented non-clinical rubric `rubric-v1` (`backend/app/agents/rubric.py`)
+- [x] Implement `BaseAgent` (`backend/app/agents/base.py`) and the five specialized agents (`intake_agent.py`, `triage_agent.py`, `sop_retrieval_agent.py`, `response_planning_agent.py`, `audit_agent.py`)
+- [x] Implement `PipelineOrchestrator` with stage ordering, transient retries, citation checks, and human review gate enforcement (`backend/app/orchestration/orchestrator.py`)
+- [x] Implement `WorkflowRun`, `AgentExecution`, and `AgentOutput` ORM models (`backend/app/db/models/agent_execution.py`) and Alembic migration `0002_phase3_agent_pipeline`
+- [x] Add RBAC-protected `/api/agents/run-synthetic` and `/api/agents/workflows/{trace_id}` routes (`backend/app/api/routes/agents.py`)
+- [x] Run unit and integration tests for all 5 agents, orchestrator, failure/retry, missing-SOP, and DB persistence
+
 ## Test Results
 
 - **Phase 0 (`python -m unittest discover -s backend/tests -t backend -v`):** 14 tests ran, 14 passed, 0 failed.
 - **Phase 1 (with `TEST_POSTGRES_URL` configured on host PostgreSQL):** **54 passed, 0 failed** (including `test_postgres_live_migration_and_connectivity` on live PostgreSQL).
 - **Phase 2 (`backend/.venv/Scripts/python.exe -m pytest tests/test_providers.py -v`):** 14 passed, 0 failed, 0 warnings.
-- **Full suite (`backend/.venv/Scripts/python.exe -m pytest -v` without `TEST_POSTGRES_URL`):** **67 passed, 1 skipped, 0 failed, 0 warnings** (the 1 skip is `test_postgres_live_migration_and_connectivity` when `TEST_POSTGRES_URL` is unset).
+- **Phase 3 (`backend/.venv/Scripts/python.exe -m pytest tests/test_agents_and_orchestrator.py tests/test_migrations_and_db.py -v`):** 13 passed, 1 skipped (`test_postgres_live_migration_and_connectivity`), 0 failed, 0 warnings.
+- **Full suite (`backend/.venv/Scripts/python.exe -m pytest -v` without `TEST_POSTGRES_URL`):** **77 passed, 1 skipped, 0 failed, 0 warnings** (the 1 skip is `test_postgres_live_migration_and_connectivity` when `TEST_POSTGRES_URL` is unset).
 
 ## Next Steps
 
-1. Begin **Phase 3 — Agent pipeline** (Intake Agent, Triage Agent with versioned non-clinical rubric, SOP Retrieval Agent interface, Response Planning Agent, Audit Agent, and Orchestrator with persisted execution records).
+1. Optionally run `alembic upgrade head` and `pytest -v` with `TEST_POSTGRES_URL` set on host PostgreSQL to verify migration `0002_phase3_agent_pipeline` against live PostgreSQL.
+2. Begin **Phase 4 — SOP management** (SOP, SOPVersion, SOPSection, SOPReference, SOPApproval ORM models & Alembic migration `0003`, Administrator-only structured editor APIs, immutable published versions, PDF export, and lifecycle audit events).

@@ -104,7 +104,7 @@ class DeterministicMockProvider(LLMProvider):
         contradictions: list[str] = []
         questions: list[str] = []
 
-        if scenario == "missing_info" or "missing" in prompt.lower():
+        if scenario == "missing_info" or "missing_info" in prompt.lower():
             missing.extend(["reported_at_text", "location_context"])
             questions.append("Please specify approximate time and location context.")
         if scenario == "contradictory":

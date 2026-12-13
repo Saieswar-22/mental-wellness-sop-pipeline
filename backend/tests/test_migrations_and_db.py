@@ -27,16 +27,29 @@ def test_alembic_upgrade_and_downgrade_roundtrip(tmp_path: Path) -> None:
     command.upgrade(alembic_cfg, "head")
     engine = create_engine(db_url)
     tables = set(inspect(engine).get_table_names())
-    assert {"users", "audit_events", "system_settings", "alembic_version"}.issubset(tables)
+    assert {
+        "users",
+        "audit_events",
+        "system_settings",
+        "workflow_runs",
+        "agent_executions",
+        "agent_outputs",
+        "alembic_version",
+    }.issubset(tables)
 
     command.downgrade(alembic_cfg, "base")
     tables_after_downgrade = set(inspect(engine).get_table_names())
     assert "users" not in tables_after_downgrade
     assert "audit_events" not in tables_after_downgrade
     assert "system_settings" not in tables_after_downgrade
+    assert "workflow_runs" not in tables_after_downgrade
+    assert "agent_executions" not in tables_after_downgrade
+    assert "agent_outputs" not in tables_after_downgrade
 
     command.upgrade(alembic_cfg, "head")
-    assert "users" in set(inspect(engine).get_table_names())
+    assert {"users", "workflow_runs", "agent_executions", "agent_outputs"}.issubset(
+        set(inspect(engine).get_table_names())
+    )
 
 
 def test_alembic_generates_postgresql_ddl_offline(capsys: pytest.CaptureFixture[str]) -> None:
@@ -52,6 +65,9 @@ def test_alembic_generates_postgresql_ddl_offline(capsys: pytest.CaptureFixture[
     assert "CREATE TABLE users" in sql_text
     assert "CREATE TABLE audit_events" in sql_text
     assert "CREATE TABLE system_settings" in sql_text
+    assert "CREATE TABLE workflow_runs" in sql_text
+    assert "CREATE TABLE agent_executions" in sql_text
+    assert "CREATE TABLE agent_outputs" in sql_text
 
 
 def test_admin_user_creation_and_audit_trail_persistence(
@@ -124,6 +140,13 @@ def test_postgres_live_migration_and_connectivity() -> None:
     engine = create_engine(pg_url)
     with engine.connect() as conn:
         assert conn.execute(text("SELECT 1")).scalar() == 1
-    assert {"users", "audit_events", "system_settings"}.issubset(
+    assert {
+        "users",
+        "audit_events",
+        "system_settings",
+        "workflow_runs",
+        "agent_executions",
+        "agent_outputs",
+    }.issubset(
         set(inspect(engine).get_table_names())
     )
