@@ -13,7 +13,7 @@
 | Phase 3 | Agent pipeline | Complete | 5 agents, `rubric-v1`, `PipelineOrchestrator`, Alembic `0002_phase3_agent_pipeline`, `/api/agents`, 77 passed / 1 live-PG skipped |
 | Phase 4 | SOP management | Complete | Normalized SOP models, Alembic `0003_phase4_sop_management`, Admin-only 14-section APIs, immutable published versions, PyMuPDF PDF export, 84/84 passing (incl. live PostgreSQL) |
 | Phase 5 | RAG | Complete | Section-aware chunking, Sentence Transformers (`all-MiniLM-L6-v2`), FAISS `IndexFlatIP`, `IndexStorageBackend`, Alembic `0004_phase5_rag`, `/api/rag` admin APIs, `FAISSSOPRetriever`, 90/90 passing (incl. live PostgreSQL) |
-| Phase 6 | Incident workflow and human review | Pending | Intake APIs, workflow transitions, review queue, human approval gate |
+| Phase 6 | Incident workflow and human review | Complete | `Incident`, `ProposedResponse`, `HumanReview`, Alembic `0005_phase6_incident_workflow`, `/api/incidents` & `/api/reviews`, human review gate, activity timeline, 94/94 passing (incl. live PostgreSQL) |
 | Phase 7 | Frontend | Pending | React + TypeScript + Tailwind UI |
 | Phase 8 | CLI, reporting, and documentation | Pending | Typer CLI, reports, manuals, AI interaction log |
 | Phase 9 | Testing and hardening | Pending | Full E2E synthetic scenarios, security/privacy review |
@@ -74,6 +74,14 @@
 - [x] Implement Administrator-only `/api/rag` endpoints (`status`, `index`, `rebuild`, `jobs`, `errors`, `verify`) and optional publish/archive sync hook
 - [x] Run full Phase 5 RAG + live PostgreSQL migration + Phases 0–4 regression suite
 
+## Phase 6 Checklist
+
+- [x] Implement `Incident`, `ProposedResponse`, and `HumanReview` ORM models (`backend/app/db/models/incident.py`), Pydantic schemas (`schemas/incident.py`, `schemas/review.py`), and Alembic migration `0005_phase6_incident_workflow`
+- [x] Implement `incident_service.py` connecting `PipelineOrchestrator` + `FAISSSOPRetriever` + `ProposedResponse` snapshots (preserving exact SOP version IDs and chunk citations), resource-level RBAC scoping, mandatory human review gate (`finalize`), `close`, and chronological `timeline`
+- [x] Implement `review_service.py` with Reviewer queue, proposal inspection, mandatory rationale validation, self-review block, and Reviewer-only `approve` / `reject` / `request_revision` decisions
+- [x] Implement `/api/incidents` and `/api/reviews` routes and expanded `/api/reports/summary` metrics
+- [x] Add comprehensive synthetic scenarios and run full test suite including live PostgreSQL migrations
+
 ## Test Results
 
 - **Phase 0 (`python -m unittest discover -s backend/tests -t backend -v`):** 14 tests ran, 14 passed, 0 failed.
@@ -81,8 +89,9 @@
 - **Phase 2 (`backend/.venv/Scripts/python.exe -m pytest tests/test_providers.py -v`):** 14 passed, 0 failed, 0 warnings.
 - **Phase 3 (`backend/.venv/Scripts/python.exe -m pytest tests/test_agents_and_orchestrator.py tests/test_migrations_and_db.py -v`):** 13 passed, 1 skipped (offline mode), 0 failed, 0 warnings.
 - **Phase 4 full suite with live PostgreSQL:** **84 passed, 0 failed, 0 skipped, 0 warnings**.
-- **Phase 5 full suite with live PostgreSQL (`TEST_POSTGRES_URL=postgresql+psycopg://postgres:postgres@localhost:5432/mental_wellness_sop`):** **90 passed, 0 failed, 0 skipped, 0 warnings** (includes real `all-MiniLM-L6-v2` + FAISS reload/restart check, draft/review/approved/archived/superseded exclusion, failure/checksum verification, `/api/rag` RBAC, and `SOPRetrievalAgent` integration).
+- **Phase 5 full suite with live PostgreSQL:** **90 passed, 0 failed, 0 skipped, 0 warnings**.
+- **Phase 6 full suite with live PostgreSQL (`TEST_POSTGRES_URL=postgresql+psycopg://postgres:postgres@localhost:5432/mental_wellness_sop`):** **94 passed, 0 failed, 0 skipped, 0 warnings** (includes complete intake->RAG->review->finalize->close, missing info, contradictions, no-SOP match, provider failure & retry, rejection, revision, human review gate enforcement, operator ownership scoping, historical SOP version preservation, and full Phases 0–5 regression).
 
 ## Next Steps
 
-1. Begin **Phase 6 — Incident workflow and human review** (Incident ORM models & Alembic migration `0005`, incident intake APIs, workflow state transitions connecting orchestrator + FAISS RAG, proposal persistence, Reviewer queue and approval/rejection/revision decisions, human review gate enforcement, and activity timeline).
+1. Begin **Phase 7 — Frontend** (React + TypeScript + Tailwind CSS enterprise SaaS web UI: navigation shell with role-based visibility, Dashboard, Incident Operations Workspace, guided 4-step Incident Creation Wizard, Incident Detail tabs, Agent Execution view, Human Review workspace, Admin-only SOP Management & 14-section structured editor, Reports & Audit Trail, responsive & accessible states, and frontend tests).

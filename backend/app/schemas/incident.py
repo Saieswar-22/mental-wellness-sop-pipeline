@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
+from typing import Any, Optional
 from uuid import UUID
 
 from pydantic import Field
 
-from app.schemas.common import BaseSchema
+from app.schemas.agents import OperationalFlag, ProceduralStep
+from app.schemas.common import BaseSchema, ProviderMode, SourceReference
 from app.schemas.workflow import IncidentStatus
 
 
@@ -83,3 +84,51 @@ class IncidentDetail(IncidentSummary):
     immediate_safety_concern_reported: Optional[bool] = None
     support_requested: Optional[str] = None
     additional_context: Optional[str] = None
+    latest_workflow_run_id: Optional[UUID] = None
+    finalized_by_id: Optional[UUID] = None
+    finalized_at: Optional[datetime] = None
+    closed_at: Optional[datetime] = None
+
+
+class IncidentSubmitRequest(BaseSchema):
+    """Optional workflow execution flags when submitting an incident."""
+
+    pause_on_needs_info: bool = False
+    scenario_hint: Optional[str] = None
+
+
+class ProposedResponseDetail(BaseSchema):
+    """Persisted proposed procedural plan and preserved SOP references."""
+
+    id: UUID
+    incident_id: UUID
+    workflow_run_id: UUID
+    trace_id: str
+    version_number: int
+    status: str
+    summary: str
+    proposed_steps: list[ProceduralStep] = Field(default_factory=list)
+    operational_flags: list[OperationalFlag] = Field(default_factory=list)
+    missing_information: list[str] = Field(default_factory=list)
+    information_gaps: list[str] = Field(default_factory=list)
+    assumptions: list[str] = Field(default_factory=list)
+    uncertainty_notes: list[str] = Field(default_factory=list)
+    source_references: list[SourceReference] = Field(default_factory=list)
+    audit_summary: dict[str, Any] = Field(default_factory=dict)
+    provider: ProviderMode
+    model: str
+    is_simulated: bool
+    requires_human_review: bool
+    created_at: datetime
+
+
+class ActivityTimelineEntry(BaseSchema):
+    """Single chronological event in an incident's activity timeline."""
+
+    timestamp: datetime
+    source: str
+    event_type: str
+    actor_id: Optional[UUID] = None
+    actor_role: Optional[str] = None
+    summary: str
+    details: dict[str, Any] = Field(default_factory=dict)

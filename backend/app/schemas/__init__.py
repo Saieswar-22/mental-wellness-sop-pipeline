@@ -29,10 +29,13 @@ from app.schemas.common import (
     SourceReference,
 )
 from app.schemas.incident import (
+    ActivityTimelineEntry,
     IncidentCreate,
     IncidentDetail,
+    IncidentSubmitRequest,
     IncidentSummary,
     IncidentUpdate,
+    ProposedResponseDetail,
 )
 from app.schemas.rag import (
     RAGIndexStatusResponse,
@@ -40,7 +43,7 @@ from app.schemas.rag import (
     RAGIntegrityReport,
     SOPIndexJobResponse,
 )
-from app.schemas.review import HumanReviewCreate, HumanReviewResponse
+from app.schemas.review import HumanReviewCreate, HumanReviewResponse, ReviewQueueItem
 from app.schemas.sop import (
     STANDARD_SOP_SECTIONS,
     SOPApprovalAction,
@@ -65,6 +68,7 @@ from app.schemas.workflow import (
 )
 
 __all__ = [
+    "ActivityTimelineEntry",
     "AgentExecutionStatus",
     "AgentName",
     "AgentOutputEnvelope",
@@ -79,6 +83,7 @@ __all__ = [
     "IncidentCreate",
     "IncidentDetail",
     "IncidentStatus",
+    "IncidentSubmitRequest",
     "IncidentSummary",
     "IncidentUpdate",
     "IntakeAgentOutput",
@@ -86,6 +91,7 @@ __all__ = [
     "LoginRequest",
     "OperationalFlag",
     "ProceduralStep",
+    "ProposedResponseDetail",
     "ProviderMode",
     "RAGIndexStatusResponse",
     "RAGIndexTriggerRequest",
@@ -93,6 +99,7 @@ __all__ = [
     "ResponsePlanningAgentOutput",
     "RetrievedPassage",
     "ReviewDecision",
+    "ReviewQueueItem",
     "SOPApprovalAction",
     "SOPApprovalResponse",
     "SOPCreate",

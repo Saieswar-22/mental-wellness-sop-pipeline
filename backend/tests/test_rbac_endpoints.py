@@ -233,7 +233,7 @@ def test_administrator_passes_rbac_on_sop_lifecycle_endpoints(
     [
         (RoleName.ADMINISTRATOR, 403),
         (RoleName.INCIDENT_OPERATOR, 403),
-        (RoleName.REVIEWER, 501),
+        (RoleName.REVIEWER, 404),
         (RoleName.AUDITOR, 403),
     ],
 )
@@ -257,8 +257,8 @@ def test_human_review_decision_is_reviewer_only(
 @pytest.mark.parametrize(
     ("role", "expected_status"),
     [
-        (RoleName.ADMINISTRATOR, 501),
-        (RoleName.INCIDENT_OPERATOR, 501),
+        (RoleName.ADMINISTRATOR, 201),
+        (RoleName.INCIDENT_OPERATOR, 201),
         (RoleName.REVIEWER, 403),
         (RoleName.AUDITOR, 403),
     ],

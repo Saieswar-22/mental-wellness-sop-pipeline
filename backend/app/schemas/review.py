@@ -9,6 +9,7 @@ from uuid import UUID
 from pydantic import Field
 
 from app.schemas.common import BaseSchema, ReviewDecision
+from app.schemas.incident import IncidentDetail, ProposedResponseDetail
 
 
 class HumanReviewCreate(BaseSchema):
@@ -31,4 +32,13 @@ class HumanReviewResponse(HumanReviewCreate):
     incident_id: UUID
     proposed_response_id: UUID
     reviewer_id: UUID
+    reviewer_email: Optional[str] = None
     decided_at: datetime
+
+
+class ReviewQueueItem(BaseSchema):
+    """Queue item presenting an incident and latest proposal awaiting review."""
+
+    incident: IncidentDetail
+    proposed_response: ProposedResponseDetail
+    review_history: list[HumanReviewResponse] = Field(default_factory=list)
