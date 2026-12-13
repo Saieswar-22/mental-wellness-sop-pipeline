@@ -34,6 +34,7 @@ frontend/dist/
 frontend/build/
 frontend/.vite/
 frontend/coverage/
+*.tsbuildinfo
 
 # OS & Editors
 .DS_Store

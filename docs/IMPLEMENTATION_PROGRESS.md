@@ -14,7 +14,7 @@
 | Phase 4 | SOP management | Complete | Normalized SOP models, Alembic `0003_phase4_sop_management`, Admin-only 14-section APIs, immutable published versions, PyMuPDF PDF export, 84/84 passing (incl. live PostgreSQL) |
 | Phase 5 | RAG | Complete | Section-aware chunking, Sentence Transformers (`all-MiniLM-L6-v2`), FAISS `IndexFlatIP`, `IndexStorageBackend`, Alembic `0004_phase5_rag`, `/api/rag` admin APIs, `FAISSSOPRetriever`, 90/90 passing (incl. live PostgreSQL) |
 | Phase 6 | Incident workflow and human review | Complete | `Incident`, `ProposedResponse`, `HumanReview`, Alembic `0005_phase6_incident_workflow`, `/api/incidents` & `/api/reviews`, human review gate, activity timeline, 94/94 passing (incl. live PostgreSQL) |
-| Phase 7 | Frontend | Pending | React + TypeScript + Tailwind UI |
+| Phase 7 | Frontend | Complete | React + TypeScript + Vite + Tailwind UI (`frontend/`), RBAC navigation & guards, 4-step Incident Wizard, 7-tab Incident Detail, Agent Execution View, Reviewer-only Human Review Workspace, Admin-only 14-section SOP/RAG UI, Reports/Audit/Users/Settings, 12/12 Vitest tests + TypeScript production build + 94/94 backend tests passing |
 | Phase 8 | CLI, reporting, and documentation | Pending | Typer CLI, reports, manuals, AI interaction log |
 | Phase 9 | Testing and hardening | Pending | Full E2E synthetic scenarios, security/privacy review |
 | Phase 10 | Deployment | Pending | AWS Amplify + AWS backend, or Vercel + Render + Neon fallback |
@@ -91,7 +91,20 @@
 - **Phase 4 full suite with live PostgreSQL:** **84 passed, 0 failed, 0 skipped, 0 warnings**.
 - **Phase 5 full suite with live PostgreSQL:** **90 passed, 0 failed, 0 skipped, 0 warnings**.
 - **Phase 6 full suite with live PostgreSQL (`TEST_POSTGRES_URL=postgresql+psycopg://postgres:postgres@localhost:5432/mental_wellness_sop`):** **94 passed, 0 failed, 0 skipped, 0 warnings** (includes complete intake->RAG->review->finalize->close, missing info, contradictions, no-SOP match, provider failure & retry, rejection, revision, human review gate enforcement, operator ownership scoping, historical SOP version preservation, and full Phases 0–5 regression).
+- **Phase 7 Frontend (`npm test` & `npm run build`) + Backend Regression:** **12/12 frontend Vitest + React Testing Library tests passed** across 3 suites; **`tsc -b && vite build` passed cleanly** (`dist/index.html`, CSS, JS bundle); **94/94 backend tests passed with live PostgreSQL** (`0 failed, 0 skipped, 0 warnings`).
+
+## Phase 7 Checklist
+
+- [x] Scaffold React + TypeScript + Vite + Tailwind CSS + React Router + TanStack Query + React Hook Form + Zod (`frontend/`)
+- [x] Implement JWT authentication (`sessionStorage`), auto-logout on `401`, explicit `403`/validation/network error banners, and non-clinical / mock simulation badges
+- [x] Enforce role-aware navigation & route protection across `administrator`, `incident_operator`, `reviewer`, and `auditor`
+- [x] Implement Dashboard, Incident Operations list + 4-step Incident Creation Wizard, and 7-tab Incident Detail view
+- [x] Implement Agent Execution View (5 pipeline agents with timestamps, provider metadata, errors, and outputs)
+- [x] Implement Reviewer-only Human Review Workspace with mandatory rationale, review history, and confirmation dialog
+- [x] Implement Administrator-only SOP Management (14-section structured editor, references, lifecycle transitions, immutability notice + new-draft branching, PDF export, RAG indexing controls)
+- [x] Implement Reports, Audit Trail, Users Management, and System Settings / Provider Status views
+- [x] Run Vitest suite, TypeScript production build, and live PostgreSQL backend regression suite
 
 ## Next Steps
 
-1. Begin **Phase 7 — Frontend** (React + TypeScript + Tailwind CSS enterprise SaaS web UI: navigation shell with role-based visibility, Dashboard, Incident Operations Workspace, guided 4-step Incident Creation Wizard, Incident Detail tabs, Agent Execution view, Human Review workspace, Admin-only SOP Management & 14-section structured editor, Reports & Audit Trail, responsive & accessible states, and frontend tests).
+1. Begin **Phase 8 — CLI, Reporting, and Documentation** (Typer administrative/operational CLI, structured reporting exports, operator/reviewer/admin manuals, AI interaction log documentation, and regression verification).
