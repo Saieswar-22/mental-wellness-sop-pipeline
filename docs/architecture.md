@@ -116,3 +116,11 @@ Enforced server-side via `backend/app/core/permissions.py`:
 | `audit:read` | Yes | No | No | Yes |
 
 *\*Note: Keeping SOP approval/publishing (`Administrator`) separate from incident response review (`Reviewer`) enforces separation of duties per blueprint Section 4.2. See `docs/decisions-and-assumptions.md`.*
+
+## 6. RAG Pipeline Architecture & Configuration
+
+- **Embedding Model:** `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions, configurable via `EMBEDDING_MODEL` and `RAG_EMBEDDING_DIMENSION`). Loaded once per process via a thread-safe singleton cache (`local_files_only=True` first, falling back to download on first local run when uncached).
+- **Chunking Strategy:** Section-aware splitting (`backend/app/rag/chunking.py`) bounded by `RAG_CHUNK_SIZE_CHARS=800` and `RAG_CHUNK_OVERLAP_CHARS=120`, never crossing section boundaries. Preserves `sop_id`, `sop_code`, `sop_title`, `sop_version_id`, `version_number`, `section_number`, `section_title`, `page_number` (when available), `source_location`, `chunk_id`, `published_at`, and `content_sha256`.
+- **Vector Index & Similarity Metric:** `faiss.IndexFlatIP` over L2-normalized `float32` vectors (`cosine_ip`), filtered by `RAG_SIMILARITY_THRESHOLD=0.30` and `RAG_TOP_K=5`.
+- **Storage & Rebuildability:** FAISS binary (`index.faiss`), SHA-256 checksum manifest (`manifest.json`), and `active.json` pointer persist through `IndexStorageBackend` (`LocalFilesystemIndexStorage` under `FAISS_INDEX_PATH`, replaceable with cloud object storage in Phase 10). Authoritative chunk text and metadata persist in `sop_chunks` (PostgreSQL) so indexes are 100% rebuildable.
+- **Published-Only Enforcement:** Ingestion (`ingest_published_sops`) and retrieval (`FAISSSOPRetriever`) filter strictly on `SOPVersion.status == "published"` and `SOP.is_archived == False`. Historical retrieval citations persist in `retrieved_chunks`.

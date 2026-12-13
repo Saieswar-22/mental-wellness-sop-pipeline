@@ -18,6 +18,7 @@ This document records confirmed architectural decisions, open/configurable decis
 | CD-010 | Password Hashing | Use `bcrypt` directly instead of `passlib[bcrypt]` in `backend/app/core/security.py` | Avoids `passlib` incompatibility with `bcrypt>=4.1` on Python 3.12 while maintaining standard bcrypt hashing |
 | CD-011 | TestClient HTTPX | Include `httpx2>=2.0` in `backend[dev]` optional dependencies | Starlette 1.10+ deprecates `httpx` in `TestClient` in favor of `httpx2`; `httpx` remains in `api` for async/sync runtime HTTP calls |
 | CD-012 | SOP PDF Export | Use `pymupdf` (`pymupdf.Story` + `DocumentWriter`) in `backend/app/services/sop_pdf_service.py` | Reuses blueprint-approved PyMuPDF dependency to generate multi-page A4 PDFs with running headers, page numbers (`Page X of Y`), 14 sections, references, and approval history |
+| CD-013 | RAG Model & Store | Default to `sentence-transformers/all-MiniLM-L6-v2` (384-dim) + `faiss.IndexFlatIP` (`cosine_ip`) behind `IndexStorageBackend` (`FAISS_INDEX_PATH`) and `sop_chunks` DB table | Lightweight local-first model with offline-cached load (`local_files_only=True` fallback), zero Groq dependency for RAG, and durable rebuildability from PostgreSQL |
 
 ## 2. Open / Configurable Decisions (Do Not Guess)
 

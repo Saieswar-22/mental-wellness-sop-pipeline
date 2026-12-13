@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from uuid import uuid4
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -15,6 +17,7 @@ from app.db.session import get_db
 from app.orchestration.orchestrator import PipelineOrchestrator
 from app.providers.base import ProviderConfigurationError
 from app.providers.factory import get_llm_provider
+from app.rag.retrieval import FAISSSOPRetriever
 from app.schemas.common import AgentExecutionStatus, AgentName, ProviderMode
 from app.schemas.incident import IncidentCreate
 from app.schemas.pipeline import AgentExecutionSummary, PipelineRunResult
@@ -45,11 +48,18 @@ def run_synthetic_pipeline(
             detail=str(exc),
         ) from exc
 
-    orchestrator = PipelineOrchestrator(provider=provider, db=db)
+    trace_id = f"trace-{uuid4().hex[:16]}"
+    retriever = FAISSSOPRetriever(db=db, settings=settings, trace_id=trace_id)
+    orchestrator = PipelineOrchestrator(
+        provider=provider,
+        sop_retriever=retriever,
+        db=db,
+    )
     return orchestrator.run_pipeline(
         payload,
         actor_id=current_user.id,
         actor_role=RoleName(current_user.role),
+        trace_id=trace_id,
     )
 
 

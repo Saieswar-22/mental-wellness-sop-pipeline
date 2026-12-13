@@ -13,9 +13,11 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.auth import require_permissions
+from app.core.config import Settings, get_settings
 from app.core.permissions import Permission, RoleName, has_permission
 from app.db.models.user import User
 from app.db.session import get_db
+from app.rag.ingestion import ingest_published_sops
 from app.schemas.sop import (
     SOPApprovalAction,
     SOPCreate,
@@ -246,6 +248,7 @@ def publish_sop_endpoint(
     payload: SOPApprovalAction,
     current_user: User = Depends(require_permissions(Permission.SOP_PUBLISH)),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> SOPVersionDetail:
     """Publish an approved SOP version (Administrator only)."""
     try:
@@ -256,6 +259,15 @@ def publish_sop_endpoint(
             expected_targets=(SOPStatus.PUBLISHED,),
             actor=current_user,
         )
+        if settings.rag_auto_sync_on_publish:
+            ingest_published_sops(
+                db,
+                settings=settings,
+                actor=current_user,
+                target_version_id=version.id,
+                job_type="sync_on_publish",
+            )
+            version = get_sop_version_by_id(db, version.id)
         return to_version_detail(version)
     except (SOPNotFoundError, InvalidTransitionError) as exc:
         raise _handle_sop_error(exc) from exc
@@ -267,6 +279,7 @@ def archive_sop_endpoint(
     payload: SOPApprovalAction,
     current_user: User = Depends(require_permissions(Permission.SOP_ARCHIVE)),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> SOPVersionDetail:
     """Archive a published SOP version (Administrator only)."""
     try:
@@ -277,6 +290,14 @@ def archive_sop_endpoint(
             expected_targets=(SOPStatus.ARCHIVED,),
             actor=current_user,
         )
+        if settings.rag_auto_sync_on_publish:
+            ingest_published_sops(
+                db,
+                settings=settings,
+                actor=current_user,
+                job_type="sync_on_archive",
+            )
+            version = get_sop_version_by_id(db, version.id)
         return to_version_detail(version)
     except (SOPNotFoundError, InvalidTransitionError) as exc:
         raise _handle_sop_error(exc) from exc

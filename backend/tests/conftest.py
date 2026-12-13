@@ -62,8 +62,8 @@ def db_session(
 
 
 @pytest.fixture()
-def test_settings(test_db_url: str) -> Settings:
-    """Test settings using mock provider and isolated test DB."""
+def test_settings(test_db_url: str, tmp_path: Path) -> Settings:
+    """Test settings using mock provider, isolated test DB, and isolated storage."""
     return Settings(
         app_env="test",
         database_url=test_db_url,
@@ -71,6 +71,9 @@ def test_settings(test_db_url: str) -> Settings:
         access_token_expire_minutes=30,
         llm_provider="mock",
         log_level="WARNING",
+        local_storage_path=str(tmp_path / "storage"),
+        faiss_index_path=str(tmp_path / "faiss_index"),
+        rag_auto_sync_on_publish=False,
     )
 
 

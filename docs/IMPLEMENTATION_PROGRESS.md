@@ -12,7 +12,7 @@
 | Phase 2 | Provider abstraction and mock mode | Complete | `LLMProvider`, `DeterministicMockProvider`, `GroqProvider`, factory DI, `/api/settings/provider-status`, 14/14 provider tests passing |
 | Phase 3 | Agent pipeline | Complete | 5 agents, `rubric-v1`, `PipelineOrchestrator`, Alembic `0002_phase3_agent_pipeline`, `/api/agents`, 77 passed / 1 live-PG skipped |
 | Phase 4 | SOP management | Complete | Normalized SOP models, Alembic `0003_phase4_sop_management`, Admin-only 14-section APIs, immutable published versions, PyMuPDF PDF export, 84/84 passing (incl. live PostgreSQL) |
-| Phase 5 | RAG | Pending | Ingestion, section-aware chunking, Sentence Transformers, FAISS, citation validation |
+| Phase 5 | RAG | Complete | Section-aware chunking, Sentence Transformers (`all-MiniLM-L6-v2`), FAISS `IndexFlatIP`, `IndexStorageBackend`, Alembic `0004_phase5_rag`, `/api/rag` admin APIs, `FAISSSOPRetriever`, 90/90 passing (incl. live PostgreSQL) |
 | Phase 6 | Incident workflow and human review | Pending | Intake APIs, workflow transitions, review queue, human approval gate |
 | Phase 7 | Frontend | Pending | React + TypeScript + Tailwind UI |
 | Phase 8 | CLI, reporting, and documentation | Pending | Typer CLI, reports, manuals, AI interaction log |
@@ -64,14 +64,25 @@
 - [x] Implement Administrator-only `/api/sops`, `/api/sop-versions`, and `/api/sop-references` endpoints with audit logging (`backend/app/api/routes/sops.py`)
 - [x] Run comprehensive SOP lifecycle, immutability, PDF export, RBAC, and live PostgreSQL migration tests
 
+## Phase 5 Checklist
+
+- [x] Install `sentence-transformers>=3.0` (`6.3.0`) and `faiss-cpu>=1.8` (`1.16.1`) into `backend/.venv`
+- [x] Implement `SOPIndexJob`, `SOPChunk`, and `RetrievedChunk` ORM models (`backend/app/db/models/rag.py`), Pydantic schemas (`backend/app/schemas/rag.py`), and Alembic migration `0004_phase5_rag`
+- [x] Implement `IndexStorageBackend` / `LocalFilesystemIndexStorage` (`backend/app/rag/storage.py`) and section-aware chunker + PyMuPDF page extractor (`backend/app/rag/chunking.py`)
+- [x] Implement cached `SentenceTransformerEmbeddingProvider` (`backend/app/rag/embeddings.py`) and `FAISSVectorStore` with SHA-256 manifest verification (`backend/app/rag/vector_store.py`)
+- [x] Implement published-only ingestion & failure tracking (`backend/app/rag/ingestion.py`) and `FAISSSOPRetriever` (`backend/app/rag/retrieval.py`) integrated with `SOPRetrievalAgent`
+- [x] Implement Administrator-only `/api/rag` endpoints (`status`, `index`, `rebuild`, `jobs`, `errors`, `verify`) and optional publish/archive sync hook
+- [x] Run full Phase 5 RAG + live PostgreSQL migration + Phases 0–4 regression suite
+
 ## Test Results
 
 - **Phase 0 (`python -m unittest discover -s backend/tests -t backend -v`):** 14 tests ran, 14 passed, 0 failed.
 - **Phase 1 (with `TEST_POSTGRES_URL` configured on host PostgreSQL):** **54 passed, 0 failed**.
 - **Phase 2 (`backend/.venv/Scripts/python.exe -m pytest tests/test_providers.py -v`):** 14 passed, 0 failed, 0 warnings.
 - **Phase 3 (`backend/.venv/Scripts/python.exe -m pytest tests/test_agents_and_orchestrator.py tests/test_migrations_and_db.py -v`):** 13 passed, 1 skipped (offline mode), 0 failed, 0 warnings.
-- **Phase 4 full suite with live PostgreSQL (`TEST_POSTGRES_URL=postgresql+psycopg://postgres:postgres@localhost:5432/mental_wellness_sop`):** **84 passed, 0 failed, 0 skipped, 0 warnings**.
+- **Phase 4 full suite with live PostgreSQL:** **84 passed, 0 failed, 0 skipped, 0 warnings**.
+- **Phase 5 full suite with live PostgreSQL (`TEST_POSTGRES_URL=postgresql+psycopg://postgres:postgres@localhost:5432/mental_wellness_sop`):** **90 passed, 0 failed, 0 skipped, 0 warnings** (includes real `all-MiniLM-L6-v2` + FAISS reload/restart check, draft/review/approved/archived/superseded exclusion, failure/checksum verification, `/api/rag` RBAC, and `SOPRetrievalAgent` integration).
 
 ## Next Steps
 
-1. Begin **Phase 5 — RAG** (SOP ingestion/extraction, section-aware chunking, Sentence Transformers embeddings, FAISS vector store, metadata filtering to active published SOP versions, citation validation, and index rebuild/persistence).
+1. Begin **Phase 6 — Incident workflow and human review** (Incident ORM models & Alembic migration `0005`, incident intake APIs, workflow state transitions connecting orchestrator + FAISS RAG, proposal persistence, Reviewer queue and approval/rejection/revision decisions, human review gate enforcement, and activity timeline).

@@ -11,6 +11,7 @@ from app.api.routes import (
     auth,
     health,
     incidents,
+    rag,
     reports,
     reviews,
     settings as settings_routes,
@@ -55,6 +56,7 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
     application.include_router(incidents.router)
     application.include_router(reviews.router)
     application.include_router(agents.router)
+    application.include_router(rag.router)
 
     logger.info(
         "FastAPI application initialized",

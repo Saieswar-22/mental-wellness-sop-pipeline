@@ -48,6 +48,12 @@ class Settings(BaseSettings):
     local_storage_path: str = "./data/storage"
     faiss_index_path: str = "./data/faiss_index"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    rag_embedding_dimension: int = Field(default=384, ge=16, le=4096)
+    rag_chunk_size_chars: int = Field(default=800, ge=100, le=4000)
+    rag_chunk_overlap_chars: int = Field(default=120, ge=0, le=1000)
+    rag_similarity_threshold: float = Field(default=0.30, ge=-1.0, le=1.0)
+    rag_top_k: int = Field(default=5, ge=1, le=50)
+    rag_auto_sync_on_publish: bool = True
 
     # Configurable Open Governance Settings (OD-001, OD-002)
     jurisdiction: str = "UNSPECIFIED"

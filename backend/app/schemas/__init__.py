@@ -34,6 +34,12 @@ from app.schemas.incident import (
     IncidentSummary,
     IncidentUpdate,
 )
+from app.schemas.rag import (
+    RAGIndexStatusResponse,
+    RAGIndexTriggerRequest,
+    RAGIntegrityReport,
+    SOPIndexJobResponse,
+)
 from app.schemas.review import HumanReviewCreate, HumanReviewResponse
 from app.schemas.sop import (
     STANDARD_SOP_SECTIONS,
@@ -81,12 +87,16 @@ __all__ = [
     "OperationalFlag",
     "ProceduralStep",
     "ProviderMode",
+    "RAGIndexStatusResponse",
+    "RAGIndexTriggerRequest",
+    "RAGIntegrityReport",
     "ResponsePlanningAgentOutput",
     "RetrievedPassage",
     "ReviewDecision",
     "SOPApprovalAction",
     "SOPApprovalResponse",
     "SOPCreate",
+    "SOPIndexJobResponse",
     "SOPReferenceCreate",
     "SOPReferenceResponse",
     "SOPRetrievalAgentOutput",

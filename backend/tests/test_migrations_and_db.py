@@ -39,6 +39,9 @@ def test_alembic_upgrade_and_downgrade_roundtrip(tmp_path: Path) -> None:
         "sop_sections",
         "sop_references",
         "sop_approvals",
+        "sop_index_jobs",
+        "sop_chunks",
+        "retrieved_chunks",
         "alembic_version",
     }.issubset(tables)
 
@@ -55,6 +58,9 @@ def test_alembic_upgrade_and_downgrade_roundtrip(tmp_path: Path) -> None:
     assert "sop_sections" not in tables_after_downgrade
     assert "sop_references" not in tables_after_downgrade
     assert "sop_approvals" not in tables_after_downgrade
+    assert "sop_index_jobs" not in tables_after_downgrade
+    assert "sop_chunks" not in tables_after_downgrade
+    assert "retrieved_chunks" not in tables_after_downgrade
 
     command.upgrade(alembic_cfg, "head")
     assert {
@@ -67,6 +73,9 @@ def test_alembic_upgrade_and_downgrade_roundtrip(tmp_path: Path) -> None:
         "sop_sections",
         "sop_references",
         "sop_approvals",
+        "sop_index_jobs",
+        "sop_chunks",
+        "retrieved_chunks",
     }.issubset(
         set(inspect(engine).get_table_names())
     )
@@ -93,6 +102,9 @@ def test_alembic_generates_postgresql_ddl_offline(capsys: pytest.CaptureFixture[
     assert "CREATE TABLE sop_sections" in sql_text
     assert "CREATE TABLE sop_references" in sql_text
     assert "CREATE TABLE sop_approvals" in sql_text
+    assert "CREATE TABLE sop_index_jobs" in sql_text
+    assert "CREATE TABLE sop_chunks" in sql_text
+    assert "CREATE TABLE retrieved_chunks" in sql_text
 
 
 def test_admin_user_creation_and_audit_trail_persistence(
@@ -177,6 +189,9 @@ def test_postgres_live_migration_and_connectivity() -> None:
         "sop_sections",
         "sop_references",
         "sop_approvals",
+        "sop_index_jobs",
+        "sop_chunks",
+        "retrieved_chunks",
     }.issubset(
         set(inspect(engine).get_table_names())
     )
