@@ -1,0 +1,30 @@
+{
+  "scenario_id": "SYNTH-SCENARIO-05",
+  "name": "Human Review Gate Rejection and Revision Request Paths",
+  "is_synthetic": true,
+  "incident_payload": {
+    "title": "Synthetic incident for rejection and revision verification",
+    "incident_category": "referral_request",
+    "reported_at_text": "16:00 local time",
+    "location_context": "Synthetic Library",
+    "reporter_role": "Incident Operator",
+    "synthetic_subject_alias": "SYNTH-605",
+    "narrative_summary": "Complete fictional narrative used to verify Reviewer revision requests and rejection gates.",
+    "immediate_safety_concern_reported": false,
+    "support_requested": "Referral options",
+    "is_synthetic": true
+  },
+  "review_paths": {
+    "request_revision": {
+      "decision": "request_revision",
+      "rationale": "Need supervisor confirmation note before final sign-off.",
+      "resulting_status": "revision_requested"
+    },
+    "reject": {
+      "decision": "reject",
+      "rationale": "Out of operational SOP scope; route to standard referral desk.",
+      "resulting_status": "rejected_by_reviewer",
+      "finalize_attempt_http_status": 403
+    }
+  }
+}

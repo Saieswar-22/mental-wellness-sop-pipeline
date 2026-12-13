@@ -79,6 +79,32 @@ npm install
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
+## Reviewer Browser-Demo Quickstart (No Groq Key Needed)
+
+Reviewers can run the full web application offline using **`LLM_PROVIDER=mock`** (default) — **no `GROQ_API_KEY` or external LLM API access is required**. RAG embeddings (`sentence-transformers/all-MiniLM-L6-v2`) and FAISS retrieval run locally on CPU.
+
+1. Seed the isolated demo database (`mental_wellness_sop_e2e`) with four strictly synthetic role accounts (never use these seeded demo credentials in production or shared systems; override the demo password anytime via `E2E_SYNTHETIC_PASSWORD`):
+   ```powershell
+   .\backend\.venv\Scripts\python.exe scripts/e2e_prepare.py
+   ```
+2. Start PostgreSQL-backed FastAPI pointing `DATABASE_URL` to `mental_wellness_sop_e2e` and start Vite (`http://127.0.0.1:5173`):
+   ```powershell
+   # Terminal 1 (Backend in Mock Mode)
+   Set-Location backend
+   $env:DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5432/mental_wellness_sop_e2e"
+   $env:LLM_PROVIDER="mock"
+   .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+   # Terminal 2 (Frontend)
+   Set-Location frontend
+   npm run dev -- --host 127.0.0.1 --port 5173
+   ```
+3. Open `http://127.0.0.1:5173/login` and sign in using the synthetic accounts seeded by `scripts/e2e_prepare.py` (default local password configured in `scripts/e2e_prepare.py`, e.g. `SyntheticPass123!` unless overridden via `E2E_SYNTHETIC_PASSWORD`):
+   - **Administrator** (`admin-e2e@example.org`): Author `MW-001` 14-section SOP, publish & verify RAG indexing, inspect users/settings.
+   - **Incident Operator** (`operator-e2e@example.org`): Submit synthetic scenarios (`synthetic_data/scenarios/`), clarify `needs_information`, finalize approved proposals.
+   - **Reviewer** (`reviewer-e2e@example.org`): Review queued proposals in **Human Review** and record mandatory rationale (`Approve` / `Request Revision` / `Reject`).
+   - **Auditor** (`auditor-e2e@example.org`): Read-only inspection of Reports, SOP versions, and filtered Audit Trail.
+
 ## Verification & Test Commands (Windows PowerShell)
 
 ```powershell

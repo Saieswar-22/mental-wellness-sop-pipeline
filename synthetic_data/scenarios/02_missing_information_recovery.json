@@ -1,0 +1,30 @@
+{
+  "scenario_id": "SYNTH-SCENARIO-02",
+  "name": "Missing Information Pause and Operator Clarification Recovery",
+  "is_synthetic": true,
+  "incident_payload": {
+    "title": "Synthetic Missing Info Case",
+    "incident_category": "referral_request",
+    "reporter_role": "Advisor",
+    "synthetic_subject_alias": "SYNTH-602",
+    "narrative_summary": "Synthetic referral inquiry without time or location context.",
+    "reported_at_text": null,
+    "location_context": null,
+    "immediate_safety_concern_reported": null,
+    "support_requested": null,
+    "is_synthetic": true
+  },
+  "submit_options": {
+    "pause_on_needs_info": true
+  },
+  "clarification_update_payload": {
+    "reported_at_text": "2026-12-13 16:00",
+    "location_context": "Support Desk (Synthetic)",
+    "immediate_safety_concern_reported": false,
+    "support_requested": "Resource pamphlet"
+  },
+  "expected_workflow": {
+    "status_after_initial_submit": "needs_information",
+    "status_after_clarification_resubmit": "awaiting_human_review"
+  }
+}

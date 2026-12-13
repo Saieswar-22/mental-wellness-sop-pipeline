@@ -1,7 +1,7 @@
 # AI Handover Notes
 
 **Last Updated:** 2026-12-13  
-**Current Phase:** Phase 9 — Finalization, CLI, Documentation and Deployment Readiness (Complete)  
+**Current Phase:** Phase 9 (`60a371b`) + Final Submission Cleanup (Complete; **AI Interaction Exports Pending User Action**)  
 **Next Phase:** Phase 10 — Deployment (Await Explicit User Approval)
 
 ## Working Rules for Any AI Tool
@@ -14,22 +14,19 @@
 
 ## Current Implementation State
 
-- **Phases 0–6 (`31c6220`):** FastAPI foundation, mock + optional Groq provider abstraction, 5-agent orchestrator, Alembic `0001 -> 0005`, normalized 14-section SOP management + PDF export, published-only FAISS RAG, and incident workflow + human review gate.
-- **Phase 7 (`fcff3f6`):** React + TypeScript + Vite + Tailwind web application (`frontend/`).
-- **Phase 8 (`3993b2b`):** Full-stack Playwright Chromium E2E hardening against live PostgreSQL, FastAPI, and Vite (`7/7` E2E tests), plus UI accessibility/recovery fixes.
-- **Phase 9 (Complete):**
-  - `backend/app/cli.py` + `mw-sop` script entrypoint (`backend/pyproject.toml`): `version`, `health`, `db status`, `db migrate`, `rag status`, `rag index`, `rag rebuild`, `rag verify`, `workflow run-synthetic`, enforcing backend RBAC and mock-mode offline support.
-  - `backend/tests/test_cli.py`: automated CLI, RBAC, and production config security tests.
-  - Hardened `backend/app/core/config.py` with non-local environment validation rejecting default JWT secret and wildcard CORS in `staging`/`production`.
-  - Added `backend/Dockerfile`, `backend/.dockerignore`, `infrastructure/docker-compose.yml`, and `frontend/amplify.yml`.
-  - Created `docs/OPERATOR_MANUAL.md`, `docs/ADMINISTRATOR_MANUAL.md`, `docs/REVIEWER_MANUAL.md`, `docs/DEVELOPER_MANUAL.md`, and `docs/DEPLOYMENT_GUIDE.md`; updated `README.md`, `docs/architecture.md`, and `docs/IMPLEMENTATION_PROGRESS.md`.
+- **Phases 0–9 (`60a371b`):** Completed and verified (FastAPI + PostgreSQL + 5-agent orchestrator + mock/optional Groq providers + controlled 14-section SOP lifecycle + PDF export + FAISS RAG + React UI + Playwright E2E + `mw-sop` Typer CLI + 5 manuals + `backend/Dockerfile`, `infrastructure/docker-compose.yml`, `frontend/amplify.yml`).
+- **Final Submission Cleanup:**
+  - Added Reviewer Browser-Demo Quickstart to `README.md` documenting offline `LLM_PROVIDER=mock` usage without Groq credentials and local-only `scripts/e2e_prepare.py` demo seeding.
+  - Added standalone fictional JSON fixtures under `synthetic_data/scenarios/` (`01_complete_intake_and_sop.json` through `05_review_rejection_and_revision.json`) and updated `synthetic_data/README.md`.
+  - Updated `docs/source-register.md` to separate verified `SRC-002` catalog URL (`https://www.iso.org/standard/62085.html`) from pending `SRC-001` page verification and deferred jurisdiction laws (`OD-001`).
+  - Created `ai_interaction_log/exports/EXPORT_CHECKLIST.md` and updated `ai_interaction_log/README.md` without fabricating transcripts or share links. Actual AI exports remain **Pending User Action**.
 
 ## Environment Configuration Notes
 
 - Host PostgreSQL runs on `localhost:5432` (`mental_wellness_sop` for pytest/migrations, `mental_wellness_sop_e2e` for Playwright E2E resets).
 - Backend `LLM_PROVIDER=mock` remains default and works offline without Groq credentials.
 
-## Exact Next Task (Phase 10 — Deployment, Only After Explicit Approval)
+## Pending User Actions & Exact Next Task
 
-1. Confirm target deployment architecture (`OD-003`), jurisdiction (`OD-001`), organization type (`OD-002`), and cloud cost budgets/alerts before provisioning any cloud resources.
-2. Deploy PostgreSQL, FastAPI backend container (`backend/Dockerfile`), persistent FAISS/object storage, and frontend SPA (`frontend/amplify.yml` or fallback hosting) following `docs/DEPLOYMENT_GUIDE.md`.
+1. **Assignment Disclosure (User Action Required):** Export real AI conversation transcripts and platform shareable URLs (where available) into `ai_interaction_log/exports/` following `ai_interaction_log/exports/EXPORT_CHECKLIST.md`, and update `ai_interaction_log/README.md`.
+2. **Pre-Deployment Gate (`OD-001`–`OD-005`):** Confirm jurisdiction, organization type, target deployment hosting, and billing alerts prior to executing Phase 10 (`docs/DEPLOYMENT_GUIDE.md`).

@@ -1,0 +1,32 @@
+{
+  "scenario_id": "SYNTH-SCENARIO-01",
+  "name": "Complete Incident Intake with Published SOP Retrieval and Approval",
+  "is_synthetic": true,
+  "sop_fixture": {
+    "sop_code": "MW-001",
+    "title": "Incident Intake and Registration",
+    "owner_department": "Wellness Operations",
+    "version_number": "1.0",
+    "procedure_section_7_excerpt": "Log synthetic distress_report details, apply non-clinical operational rubric, and escalate urgent coordination cases to Reviewer."
+  },
+  "incident_payload": {
+    "title": "Synthetic Distress Report Coordination",
+    "incident_category": "distress_report",
+    "reported_at_text": "2026-12-13 15:00",
+    "location_context": "Campus Hall (Synthetic)",
+    "reporter_role": "Advisor",
+    "synthetic_subject_alias": "SYNTH-601",
+    "narrative_summary": "Synthetic distress_report requiring intake registration and referral coordination through human review.",
+    "immediate_safety_concern_reported": true,
+    "support_requested": "Coordinator callback",
+    "additional_context": "Fictional scenario fixture for local demo and automated verification.",
+    "is_synthetic": true
+  },
+  "expected_workflow": {
+    "initial_submit_status": "awaiting_human_review",
+    "requires_human_review": true,
+    "reviewer_decision": "approve",
+    "final_status": "finalized",
+    "notes": "Requires published MW-001 indexed in FAISS; Operator cannot finalize prior to Reviewer approval."
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "scenario_id": "SYNTH-SCENARIO-03",
+  "name": "Contradictory Intake Flag Detection",
+  "is_synthetic": true,
+  "incident_payload": {
+    "title": "Synthetic Contradictory Case",
+    "incident_category": "distress_report",
+    "reported_at_text": "2026-12-13 16:15",
+    "location_context": "Office B (Synthetic)",
+    "reporter_role": "Coordinator",
+    "synthetic_subject_alias": "SYNTH-603",
+    "narrative_summary": "Reporter called emergency services for an immediate safety concern.",
+    "immediate_safety_concern_reported": false,
+    "support_requested": "Follow-up",
+    "is_synthetic": true
+  },
+  "expected_behavior": {
+    "intake_contradiction_detected": true,
+    "triage_flag_code": "OP-INC-01",
+    "requires_human_review": true
+  }
+}

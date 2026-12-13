@@ -134,6 +134,15 @@
 - [x] Create `docs/OPERATOR_MANUAL.md`, `docs/ADMINISTRATOR_MANUAL.md`, `docs/REVIEWER_MANUAL.md`, `docs/DEVELOPER_MANUAL.md`, and `docs/DEPLOYMENT_GUIDE.md`
 - [x] Update `README.md`, `docs/architecture.md`, `docs/IMPLEMENTATION_PROGRESS.md`, and `docs/AI_HANDOVER.md`, and run complete regression verification
 
+## Final Submission Cleanup Checklist
+
+- [x] Add Reviewer Browser-Demo Quickstart (credential-free `LLM_PROVIDER=mock`, `scripts/e2e_prepare.py` demo seeding) to `README.md`
+- [x] Create standalone synthetic scenario fixtures (`synthetic_data/scenarios/01..05*.json`) and align `synthetic_data/README.md`
+- [x] Distinguish verified vs pending sources in `docs/source-register.md` and add verified ISO 9001:2015 catalog URL (`https://www.iso.org/standard/62085.html`) while keeping `SRC-001` page numbers and jurisdiction laws deferred
+- [x] Create `ai_interaction_log/exports/EXPORT_CHECKLIST.md` preserving existing `ai_interaction_log/README.md` rules without fabricating transcripts or share links
+- [ ] Export actual AI conversation transcripts and platform shareable links into `ai_interaction_log/exports/` *(Pending manual user action)*
+
 ## Next Steps
 
-1. Await explicit user sign-off on deployment target (`AWS Amplify + container backend` vs `Vercel + Render + Neon`), confirmed jurisdiction/organization settings (`OD-001`–`OD-003`), and cloud cost budgets/billing alerts before beginning **Phase 10 — Deployment**.
+1. **User Action Required (Assignment Disclosure):** Export genuine AI conversation files and real platform share links into `ai_interaction_log/exports/` and index them in `ai_interaction_log/README.md`.
+2. Await explicit user sign-off on deployment target (`AWS Amplify + container backend` vs `Vercel + Render + Neon`), confirmed jurisdiction/organization settings (`OD-001`–`OD-003`), and cloud cost budgets/billing alerts before beginning **Phase 10 — Deployment**.
