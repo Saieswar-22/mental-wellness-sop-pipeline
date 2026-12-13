@@ -333,10 +333,11 @@ export function SopManagementPage() {
             className="grid gap-4 sm:grid-cols-3"
           >
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label htmlFor="sop-create-code" className="block text-xs font-medium text-slate-700">
                 SOP Code (e.g., MW-001)
               </label>
               <input
+                id="sop-create-code"
                 type="text"
                 {...createSopForm.register("sop_code")}
                 placeholder="MW-001"
@@ -349,8 +350,11 @@ export function SopManagementPage() {
               )}
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Title</label>
+              <label htmlFor="sop-create-title" className="block text-xs font-medium text-slate-700">
+                Title
+              </label>
               <input
+                id="sop-create-title"
                 type="text"
                 {...createSopForm.register("title")}
                 placeholder="Crisis Escalation Coordination SOP"
@@ -363,10 +367,11 @@ export function SopManagementPage() {
               )}
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label htmlFor="sop-create-dept" className="block text-xs font-medium text-slate-700">
                 Owner Department
               </label>
               <input
+                id="sop-create-dept"
                 type="text"
                 {...createSopForm.register("owner_department")}
                 placeholder="Wellness Operations"
@@ -531,10 +536,11 @@ export function SopManagementPage() {
                     className="mb-5 grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2"
                   >
                     <div>
-                      <label className="block text-xs font-medium text-slate-700">
+                      <label htmlFor="sop-branch-version" className="block text-xs font-medium text-slate-700">
                         New Version Number *
                       </label>
                       <input
+                        id="sop-branch-version"
                         type="text"
                         {...branchForm.register("version_number")}
                         placeholder="2.0"
@@ -542,10 +548,11 @@ export function SopManagementPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700">
+                      <label htmlFor="sop-branch-summary" className="block text-xs font-medium text-slate-700">
                         Change Summary
                       </label>
                       <input
+                        id="sop-branch-summary"
                         type="text"
                         {...branchForm.register("change_summary")}
                         placeholder="Clarify escalation coordination steps"
@@ -578,6 +585,8 @@ export function SopManagementPage() {
                   </h3>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <input
+                      id="sop-lifecycle-comment"
+                      aria-label="Audit comment for lifecycle transition"
                       type="text"
                       value={lifecycleComment}
                       onChange={(e) => setLifecycleComment(e.target.value)}
@@ -721,18 +730,21 @@ export function SopManagementPage() {
                       className="mt-3 grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-3"
                     >
                       <input
+                        aria-label="Reference Title"
                         type="text"
                         placeholder="Reference Title *"
                         {...referenceForm.register("title")}
                         className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
                       />
                       <input
+                        aria-label="Reference Publisher"
                         type="text"
                         placeholder="Publisher *"
                         {...referenceForm.register("publisher")}
                         className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
                       />
                       <input
+                        aria-label="Exact Page or Clause"
                         type="text"
                         placeholder="Exact Page / Clause *"
                         {...referenceForm.register("exact_location")}

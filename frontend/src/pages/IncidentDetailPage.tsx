@@ -50,6 +50,11 @@ export function IncidentDetailPage() {
   const [activeTab, setActiveTab] = useState<DetailTab>("overview");
   const [confirmAction, setConfirmAction] = useState<"finalize" | "close" | null>(null);
   const [editingDraft, setEditingDraft] = useState(false);
+  const [draftTitle, setDraftTitle] = useState("");
+  const [draftReportedAt, setDraftReportedAt] = useState("");
+  const [draftLocation, setDraftLocation] = useState("");
+  const [draftConcern, setDraftConcern] = useState<"unknown" | "yes" | "no">("unknown");
+  const [draftSupportRequested, setDraftSupportRequested] = useState("");
   const [draftNarrative, setDraftNarrative] = useState("");
   const [draftContext, setDraftContext] = useState("");
   const [feedback, setFeedback] = useState<{
@@ -100,7 +105,7 @@ export function IncidentDetailPage() {
   });
 
   const rerunMutation = useMutation({
-    mutationFn: () => runIncidentWorkflow(incidentRef, { pause_on_needs_info: false }),
+    mutationFn: () => runIncidentWorkflow(incidentRef, { pause_on_needs_info: true }),
     onSuccess: (res) => {
       setFeedback({
         tone: "success",
@@ -112,11 +117,20 @@ export function IncidentDetailPage() {
   });
 
   const updateDraftMutation = useMutation({
-    mutationFn: () =>
-      updateIncident(incidentRef, {
+    mutationFn: () => {
+      let concern: boolean | null = null;
+      if (draftConcern === "yes") concern = true;
+      if (draftConcern === "no") concern = false;
+      return updateIncident(incidentRef, {
+        title: draftTitle.trim() || undefined,
+        reported_at_text: draftReportedAt.trim() || null,
+        location_context: draftLocation.trim() || null,
+        immediate_safety_concern_reported: concern,
+        support_requested: draftSupportRequested.trim() || null,
         narrative_summary: draftNarrative,
-        additional_context: draftContext || null,
-      }),
+        additional_context: draftContext.trim() || null,
+      });
+    },
     onSuccess: () => {
       setEditingDraft(false);
       setFeedback({ tone: "success", text: "Incident details updated." });
@@ -192,6 +206,17 @@ export function IncidentDetailPage() {
     ["finalized", "rejected_by_reviewer"].includes(incident.status);
 
   const openDraftEditor = () => {
+    setDraftTitle(incident.title);
+    setDraftReportedAt(incident.reported_at_text ?? "");
+    setDraftLocation(incident.location_context ?? "");
+    setDraftConcern(
+      incident.immediate_safety_concern_reported === true
+        ? "yes"
+        : incident.immediate_safety_concern_reported === false
+          ? "no"
+          : "unknown"
+    );
+    setDraftSupportRequested(incident.support_requested ?? "");
     setDraftNarrative(incident.narrative_summary);
     setDraftContext(incident.additional_context ?? "");
     setEditingDraft(true);
@@ -315,10 +340,79 @@ export function IncidentDetailPage() {
           {editingDraft ? (
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700">
+                <label htmlFor="edit-title" className="block text-sm font-medium text-slate-700">
+                  Incident Title
+                </label>
+                <input
+                  id="edit-title"
+                  type="text"
+                  value={draftTitle}
+                  onChange={(e) => setDraftTitle(e.target.value)}
+                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="edit-reported-at" className="block text-sm font-medium text-slate-700">
+                    Reported Time
+                  </label>
+                  <input
+                    id="edit-reported-at"
+                    type="text"
+                    value={draftReportedAt}
+                    onChange={(e) => setDraftReportedAt(e.target.value)}
+                    placeholder="e.g., 14:30 local time"
+                    className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="edit-location" className="block text-sm font-medium text-slate-700">
+                    Location Context
+                  </label>
+                  <input
+                    id="edit-location"
+                    type="text"
+                    value={draftLocation}
+                    onChange={(e) => setDraftLocation(e.target.value)}
+                    placeholder="e.g., Campus East Hall"
+                    className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="edit-concern" className="block text-sm font-medium text-slate-700">
+                    Immediate Safety Concern Reported
+                  </label>
+                  <select
+                    id="edit-concern"
+                    value={draftConcern}
+                    onChange={(e) => setDraftConcern(e.target.value as "unknown" | "yes" | "no")}
+                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="unknown">Unknown / Not Specified</option>
+                    <option value="yes">Yes — Immediate Concern Reported</option>
+                    <option value="no">No — Not Reported</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="edit-support" className="block text-sm font-medium text-slate-700">
+                    Support Requested
+                  </label>
+                  <input
+                    id="edit-support"
+                    type="text"
+                    value={draftSupportRequested}
+                    onChange={(e) => setDraftSupportRequested(e.target.value)}
+                    placeholder="e.g., Duty supervisor consultation"
+                    className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="edit-narrative" className="block text-sm font-medium text-slate-700">
                   Narrative Summary
                 </label>
                 <textarea
+                  id="edit-narrative"
                   rows={4}
                   value={draftNarrative}
                   onChange={(e) => setDraftNarrative(e.target.value)}
@@ -326,10 +420,11 @@ export function IncidentDetailPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700">
+                <label htmlFor="edit-context" className="block text-sm font-medium text-slate-700">
                   Additional Context
                 </label>
                 <textarea
+                  id="edit-context"
                   rows={3}
                   value={draftContext}
                   onChange={(e) => setDraftContext(e.target.value)}

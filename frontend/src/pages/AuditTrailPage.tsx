@@ -47,7 +47,7 @@ export function AuditTrailPage() {
               type="text"
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
-              placeholder="e.g., review.approve, sop.publish, incident.create"
+              placeholder="e.g., review.approve, sop.published, incident.created"
               className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </div>

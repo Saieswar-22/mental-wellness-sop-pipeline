@@ -15,8 +15,8 @@
 | Phase 5 | RAG | Complete | Section-aware chunking, Sentence Transformers (`all-MiniLM-L6-v2`), FAISS `IndexFlatIP`, `IndexStorageBackend`, Alembic `0004_phase5_rag`, `/api/rag` admin APIs, `FAISSSOPRetriever`, 90/90 passing (incl. live PostgreSQL) |
 | Phase 6 | Incident workflow and human review | Complete | `Incident`, `ProposedResponse`, `HumanReview`, Alembic `0005_phase6_incident_workflow`, `/api/incidents` & `/api/reviews`, human review gate, activity timeline, 94/94 passing (incl. live PostgreSQL) |
 | Phase 7 | Frontend | Complete | React + TypeScript + Vite + Tailwind UI (`frontend/`), RBAC navigation & guards, 4-step Incident Wizard, 7-tab Incident Detail, Agent Execution View, Reviewer-only Human Review Workspace, Admin-only 14-section SOP/RAG UI, Reports/Audit/Users/Settings, 12/12 Vitest tests + TypeScript production build + 94/94 backend tests passing |
-| Phase 8 | CLI, reporting, and documentation | Pending | Typer CLI, reports, manuals, AI interaction log |
-| Phase 9 | Testing and hardening | Pending | Full E2E synthetic scenarios, security/privacy review |
+| Phase 8 | Full-stack integration & E2E hardening | Complete | Live PostgreSQL + FastAPI (`18000`) + Vite (`15173`) + Chromium Playwright E2E (7/7 passed), accessibility/responsive fixes, Vitest (12/12 passed), `tsc -b && vite build` clean, backend pytest + live PostgreSQL (94/94 passed), `alembic check` clean |
+| Phase 9 | CLI, reporting, and documentation | Pending | Typer CLI, structured report exports, operator/reviewer/admin manuals, AI interaction log |
 | Phase 10 | Deployment | Pending | AWS Amplify + AWS backend, or Vercel + Render + Neon fallback |
 
 ## Phase 0 Checklist
@@ -92,6 +92,11 @@
 - **Phase 5 full suite with live PostgreSQL:** **90 passed, 0 failed, 0 skipped, 0 warnings**.
 - **Phase 6 full suite with live PostgreSQL (`TEST_POSTGRES_URL=postgresql+psycopg://postgres:postgres@localhost:5432/mental_wellness_sop`):** **94 passed, 0 failed, 0 skipped, 0 warnings** (includes complete intake->RAG->review->finalize->close, missing info, contradictions, no-SOP match, provider failure & retry, rejection, revision, human review gate enforcement, operator ownership scoping, historical SOP version preservation, and full Phases 0–5 regression).
 - **Phase 7 Frontend (`npm test` & `npm run build`) + Backend Regression:** **12/12 frontend Vitest + React Testing Library tests passed** across 3 suites; **`tsc -b && vite build` passed cleanly** (`dist/index.html`, CSS, JS bundle); **94/94 backend tests passed with live PostgreSQL** (`0 failed, 0 skipped, 0 warnings`).
+- **Phase 8 Full-Stack Integration & E2E Hardening:**
+  - **Playwright Browser E2E (`npm run test:e2e`, Chromium against live FastAPI + Vite + PostgreSQL `mental_wellness_sop_e2e`):** **7 passed, 0 failed** (`31.9s`), covering Auth lifecycle (`401`, `/api/auth/me`, reload persistence, invalid/expired token clear, logout, console secret check), RBAC UI + backend enforcement across all 4 roles (`401`/`403`), `dist/` secret scan, SOP 14-section lifecycle + draft exclusion + RAG indexing/integrity verify + PDF binary export + immutability (`409` on published edit, `v2.0` branch), complete Incident lifecycle (wizard -> draft edit -> submit -> 5 agents + real RAG citations -> Reviewer mandatory rationale + approval -> `403` human review gate checks -> Escape modal + Finalize), `needs_information` clarification recovery + rejection (`403` finalize block) + revision request, Reports, filtered Audit Trail (`sop.published`), Keyboard login, and Desktop/Tablet/Mobile responsive overflow/drawer checks.
+  - **Frontend Unit Tests (`cd frontend && npm test`):** **12 passed, 0 failed** across 3 files.
+  - **Frontend Production Build (`cd frontend && npm run build`):** `tsc -b && vite build` clean (`dist/index.html`, `23.34 kB` CSS, `449.31 kB` JS bundle).
+  - **Backend Suite + Alembic (`pytest -v`, `alembic current`, `alembic check` with live PostgreSQL):** **94 passed, 0 failed, 0 skipped, 0 warnings**; Alembic head `0005_phase6_incident_workflow` with no schema drift.
 
 ## Phase 7 Checklist
 
@@ -105,6 +110,16 @@
 - [x] Implement Reports, Audit Trail, Users Management, and System Settings / Provider Status views
 - [x] Run Vitest suite, TypeScript production build, and live PostgreSQL backend regression suite
 
+## Phase 8 Checklist
+
+- [x] Verify PostgreSQL service, Alembic head (`0005_phase6_incident_workflow`), FastAPI startup/CORS preflight, and Vite dev startup
+- [x] Create isolated synthetic PostgreSQL E2E database prep script (`scripts/e2e_prepare.py`) and Playwright runner (`frontend/playwright.config.ts`)
+- [x] Harden `IncidentDetailPage.tsx` draft/clarification editor (`reported_at_text`, `location_context`, `immediate_safety_concern_reported`, `support_requested`) so `needs_information` recovery works end-to-end in UI
+- [x] Harden `SopManagementPage.tsx` form accessibility (`htmlFor`/`id`/`aria-label`), `AuditTrailPage.tsx` action filter hint, and `ConfirmDialog.tsx` (`Escape` close + `aria-describedby` + `autoFocus` on Cancel)
+- [x] Implement and pass 7 Chromium E2E test scenarios (`frontend/e2e/`) verifying workflows A–G, security invariants, responsiveness, and accessibility
+- [x] Rerun Vitest (`12/12`), production build (`tsc -b && vite build`), backend pytest + live PostgreSQL (`94/94`), and `alembic check`
+- [x] Document Windows PowerShell startup, env vars, and test commands in `README.md`, `docs/IMPLEMENTATION_PROGRESS.md`, and `docs/AI_HANDOVER.md`
+
 ## Next Steps
 
-1. Begin **Phase 8 — CLI, Reporting, and Documentation** (Typer administrative/operational CLI, structured reporting exports, operator/reviewer/admin manuals, AI interaction log documentation, and regression verification).
+1. Proceed to **Phase 9 — CLI, Reporting Extensions, and Operational Manuals** (Typer CLI, CSV/PDF report exports, operator/reviewer/admin manuals, AI interaction log export, and pre-deployment checks).

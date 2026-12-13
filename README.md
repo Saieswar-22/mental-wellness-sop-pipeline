@@ -8,21 +8,21 @@ An AI-assisted procedural support application for authorized organizational staf
 
 - **Human accountability first:** Mandatory human reviewer authorization before any proposed response can be finalized.
 - **Controlled SOP knowledge:** Only Administrator-approved, published SOP versions are eligible for retrieval; published versions are immutable and historical incidents preserve exact version references.
-- **Mock-first & offline-capable:** Includes a deterministic mock LLM provider requiring no API keys or internet access, alongside an optional Groq provider configured via environment variables.
-- **Non-clinical & transparent:** Uses a versioned non-clinical operational rubric that makes missing information, uncertainty, and triggering facts explicit.
+- **Mock-first & offline-capable:** Includes a deterministic mock LLM provider (`LLM_PROVIDER=mock`) requiring no API keys or internet access, alongside an optional Groq provider configured via environment variables.
+- **Non-clinical & transparent:** Uses a versioned non-clinical operational rubric (`rubric-v1`) that makes missing information, uncertainty, and triggering facts explicit.
 - **Synthetic data only:** All development, testing, and demonstration scenarios use synthetic records only.
 
 ## Repository Structure
 
 ```text
 mental-wellness-crisis-response/
-├── frontend/                   # React + TypeScript + Tailwind CSS web UI (Phase 7)
-├── backend/                    # Python + FastAPI backend, agents, RAG, CLI
-├── docs/                       # Blueprint, architecture, progress, handover, manuals
+├── frontend/                   # React + TypeScript + Vite + Tailwind CSS + Playwright E2E
+├── backend/                    # Python + FastAPI backend, 5 agents, RAG (FAISS + PyMuPDF)
+├── docs/                       # Blueprint, architecture, progress, handover, decisions
 ├── ai_interaction_log/         # Exported AI development transcripts & index
 ├── synthetic_data/             # Synthetic test scenarios and seed fixtures
-├── scripts/                    # Utility and setup scripts
-└── infrastructure/             # Container and deployment definitions (Phase 10)
+├── scripts/                    # E2E PostgreSQL reset/seed helper (e2e_prepare.py)
+└── infrastructure/             # Local PostgreSQL Docker Compose & deployment configs
 ```
 
 ## Documentation Index
@@ -34,9 +34,73 @@ mental-wellness-crisis-response/
 - [Decisions and Assumptions Register](docs/decisions-and-assumptions.md)
 - [Authoritative Source Register](docs/source-register.md)
 
+## Environment Variables
+
+### Backend (`backend/.env` — copy from [backend/.env.example](backend/.env.example))
+- `DATABASE_URL`: PostgreSQL SQLAlchemy URL (default `postgresql+psycopg://postgres:postgres@localhost:5432/mental_wellness_sop`).
+- `JWT_SECRET_KEY`: Random secret for JWT HS256 signing (must be changed outside local dev).
+- `CORS_ORIGINS`: Allowed frontend origins JSON list (default `["http://localhost:5173","http://127.0.0.1:5173"]`).
+- `LLM_PROVIDER`: `"mock"` (default, offline deterministic simulation) or `"groq"`.
+- `GROQ_API_KEY` / `GROQ_MODEL`: Optional Groq credentials when `LLM_PROVIDER=groq`.
+- `EMBEDDING_MODEL` / `RAG_EMBEDDING_DIMENSION`: Sentence Transformers model (`sentence-transformers/all-MiniLM-L6-v2`, `384` dims).
+- `FAISS_INDEX_PATH` / `LOCAL_STORAGE_PATH`: Local persistent paths for FAISS index shards and storage.
+- `JURISDICTION` / `ORGANIZATION_TYPE`: Configurable governance metadata (default `"UNSPECIFIED"`).
+
+### Frontend (`frontend/.env` — copy from [frontend/.env.example](frontend/.env.example))
+- `VITE_API_BASE_URL`: Backend API origin (e.g. `http://localhost:8000` or `http://127.0.0.1:8000`; leave empty to use Vite's `/api` dev proxy).
+
+## Local Development Startup (Windows PowerShell)
+
+### 1. Database Startup (PostgreSQL)
+Ensure PostgreSQL is running with database `mental_wellness_sop` on `localhost:5432` (or launch Docker Compose on port `5433` via `docker compose -f infrastructure/docker-compose.local.yml up -d` and set `DATABASE_URL` port to `5433`).
+
+Apply Alembic migrations:
+```powershell
+Set-Location backend
+.\.venv\Scripts\python.exe -m alembic upgrade head
+```
+
+### 2. Backend Startup (FastAPI)
+```powershell
+Set-Location backend
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+*Note: If port `8000` or `5173` is already forwarded on your host (for example by Docker/WSL), bind explicit free ports such as `--port 18000` and update `CORS_ORIGINS` and `VITE_API_BASE_URL` accordingly.*
+
+### 3. Frontend Startup (React + Vite)
+```powershell
+Set-Location frontend
+npm install
+npm run dev -- --host 127.0.0.1 --port 5173
+```
+
+## Verification & Test Commands (Windows PowerShell)
+
+```powershell
+# Backend full suite + live PostgreSQL migrations & integrity
+Set-Location backend
+$env:TEST_POSTGRES_URL="postgresql+psycopg://postgres:postgres@localhost:5432/mental_wellness_sop"
+.\.venv\Scripts\python.exe -m pytest -v
+.\.venv\Scripts\python.exe -m alembic check
+
+# Frontend Vitest unit/component suite & production build
+Set-Location frontend
+npm test
+npm run build
+
+# Full-stack real-browser E2E suite (resets mental_wellness_sop_e2e DB, runs FastAPI:18000 + Vite:15173 + Chromium)
+.\backend\.venv\Scripts\python.exe scripts/e2e_prepare.py
+Set-Location frontend
+npm run test:e2e
+```
+
+## Known Limitations
+
+- E2E suite runs headless Chromium on dedicated local ports (`18000`/`15173`) against `LLM_PROVIDER=mock` and a synthetic PostgreSQL database (`mental_wellness_sop_e2e`).
+- Groq live inference is optional and not exercised in CI/offline mode unless `LLM_PROVIDER=groq` and `GROQ_API_KEY` are configured.
+- Production cloud deployment (AWS Amplify / backend hosting or Vercel + Render + Neon) and Typer CLI / user manuals remain scheduled for upcoming phases before deployment.
+
 ## Current Status
 
-- **Current Phase:** Phase 0 — Project setup and specification (Complete)
-- **Next Phase:** Phase 1 — Backend foundation (FastAPI, PostgreSQL/SQLAlchemy, Alembic, Auth & RBAC)
-
-See [docs/IMPLEMENTATION_PROGRESS.md](docs/IMPLEMENTATION_PROGRESS.md) and [docs/AI_HANDOVER.md](docs/AI_HANDOVER.md) for current details.
+- **Phases 0–8:** Complete and verified (Backend FastAPI + PostgreSQL + 5 Agents + Controlled SOPs + FAISS RAG + React Frontend + Full-Stack Playwright E2E Hardening).
+- **Next Phase:** CLI, Operational Manuals & Deployment Preparation (see [docs/IMPLEMENTATION_PROGRESS.md](docs/IMPLEMENTATION_PROGRESS.md) and [docs/AI_HANDOVER.md](docs/AI_HANDOVER.md)).
