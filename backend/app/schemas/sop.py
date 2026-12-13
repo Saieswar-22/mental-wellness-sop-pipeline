@@ -89,6 +89,40 @@ class SOPApprovalAction(BaseSchema):
     comment: str = Field(..., min_length=3, max_length=1000)
 
 
+class SOPApprovalResponse(BaseSchema):
+    """Persisted lifecycle decision and approval record."""
+
+    id: UUID
+    sop_version_id: UUID
+    actor_id: Optional[UUID] = None
+    actor_email: Optional[str] = None
+    from_status: SOPStatus
+    to_status: SOPStatus
+    decision: str
+    comment: str
+    decided_at: datetime
+
+
+class SOPVersionSummary(BaseSchema):
+    """Compact version metadata for library and history views."""
+
+    id: UUID
+    sop_id: UUID
+    sop_code: str
+    title: str
+    owner_department: str
+    version_number: str
+    status: SOPStatus
+    effective_date: Optional[date] = None
+    review_date: Optional[date] = None
+    change_summary: Optional[str] = None
+    rag_index_status: str = "not_indexed"
+    created_at: datetime
+    updated_at: datetime
+    published_at: Optional[datetime] = None
+    archived_at: Optional[datetime] = None
+
+
 class SOPVersionDetail(BaseSchema):
     """Detailed view of a controlled SOP version."""
 
@@ -101,8 +135,25 @@ class SOPVersionDetail(BaseSchema):
     status: SOPStatus
     effective_date: Optional[date] = None
     review_date: Optional[date] = None
+    change_summary: Optional[str] = None
     sections: list[SOPSectionData] = Field(default_factory=list)
     references: list[SOPReferenceResponse] = Field(default_factory=list)
+    approvals: list[SOPApprovalResponse] = Field(default_factory=list)
     rag_index_status: str = "not_indexed"
     created_at: datetime
+    updated_at: Optional[datetime] = None
     published_at: Optional[datetime] = None
+    archived_at: Optional[datetime] = None
+
+
+class SOPSummaryResponse(BaseSchema):
+    """Master SOP summary with active/latest version info."""
+
+    id: UUID
+    sop_code: str
+    title: str
+    owner_department: str
+    is_archived: bool
+    created_at: datetime
+    updated_at: datetime
+    versions: list[SOPVersionSummary] = Field(default_factory=list)

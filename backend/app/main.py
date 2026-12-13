@@ -50,6 +50,8 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
     application.include_router(audit.router)
     application.include_router(reports.router)
     application.include_router(sops.router)
+    application.include_router(sops.versions_router)
+    application.include_router(sops.references_router)
     application.include_router(incidents.router)
     application.include_router(reviews.router)
     application.include_router(agents.router)

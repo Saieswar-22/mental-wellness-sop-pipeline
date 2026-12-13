@@ -3,12 +3,18 @@
 from app.db.models.agent_execution import AgentExecution, AgentOutput, WorkflowRun
 from app.db.models.audit import AuditEvent
 from app.db.models.setting import SystemSetting
+from app.db.models.sop import SOP, SOPApproval, SOPReference, SOPSection, SOPVersion
 from app.db.models.user import User
 
 __all__ = [
     "AgentExecution",
     "AgentOutput",
     "AuditEvent",
+    "SOP",
+    "SOPApproval",
+    "SOPReference",
+    "SOPSection",
+    "SOPVersion",
     "SystemSetting",
     "User",
     "WorkflowRun",

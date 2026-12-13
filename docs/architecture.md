@@ -89,10 +89,11 @@ All incident workflow transitions are centrally validated in `backend/app/schema
 `draft` -> `review` -> `approved` -> `published` -> `archived`
 
 Key invariants:
-- Only **Administrator** users can create, edit, submit for review, approve, publish, or archive SOPs.
-- `published` SOP versions are immutable; editing creates a new `draft` version.
-- Only `published` versions with successful RAG indexing are eligible for retrieval in new workflows.
-- `archived` versions remain linked to historical incidents but are excluded from new workflow retrieval.
+- Only **Administrator** users can create, edit, submit for review, approve, publish, archive, or export SOPs (`POST /api/sops`, `PUT /api/sops/{ref}`, `POST /api/sops/{ref}/versions`, `/review`, `/approve`, `/publish`, `/archive`, `/export-pdf`, `/api/sop-versions/{id}/sections`, `/api/sop-references/*`).
+- `published` SOP versions are immutable; editing a published SOP branches a new `draft` version cloning prior sections and references.
+- Publishing a new version automatically transitions any previously `published` version of the same SOP to `archived` (recorded as `superseded` in `sop_approvals`) so at most one active published version is selected for new workflows.
+- `archived` versions remain accessible by version ID (`GET /api/sop-versions/{id}`) for historical incident traceability, and are excluded from `GET /api/sops` and `get_published_sop_passages(db)`.
+- Only `published` versions with successful RAG indexing (Phase 5) are eligible for retrieval in new workflows.
 
 ## 5. Role & Permission Matrix
 

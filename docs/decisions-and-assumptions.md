@@ -17,6 +17,7 @@ This document records confirmed architectural decisions, open/configurable decis
 | CD-009 | Phase 0 Testing | Phase 0 schemas, workflow transitions, and RBAC permission matrices use `unittest`-compatible tests runnable with stdlib `unittest` as well as `pytest` once installed in Phase 1 | Keeps Phase 0 offline-verifiable without external installs |
 | CD-010 | Password Hashing | Use `bcrypt` directly instead of `passlib[bcrypt]` in `backend/app/core/security.py` | Avoids `passlib` incompatibility with `bcrypt>=4.1` on Python 3.12 while maintaining standard bcrypt hashing |
 | CD-011 | TestClient HTTPX | Include `httpx2>=2.0` in `backend[dev]` optional dependencies | Starlette 1.10+ deprecates `httpx` in `TestClient` in favor of `httpx2`; `httpx` remains in `api` for async/sync runtime HTTP calls |
+| CD-012 | SOP PDF Export | Use `pymupdf` (`pymupdf.Story` + `DocumentWriter`) in `backend/app/services/sop_pdf_service.py` | Reuses blueprint-approved PyMuPDF dependency to generate multi-page A4 PDFs with running headers, page numbers (`Page X of Y`), 14 sections, references, and approval history |
 
 ## 2. Open / Configurable Decisions (Do Not Guess)
 

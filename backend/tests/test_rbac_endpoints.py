@@ -175,27 +175,57 @@ def test_administrator_passes_rbac_on_sop_lifecycle_endpoints(
     role_headers: dict[RoleName, dict[str, str]],
 ) -> None:
     admin_headers = role_headers[RoleName.ADMINISTRATOR]
-    # Passes RBAC gate (returns 501 Phase 4 placeholder rather than 401/403).
+    create_res = client.post(
+        "/api/sops",
+        headers=admin_headers,
+        json={
+            "sop_code": "MW-001",
+            "title": "Incident Intake and Registration",
+            "owner_department": "Operations",
+        },
+    )
+    assert create_res.status_code == 201
+    assert create_res.json()["status"] == "draft"
+
+    edit_res = client.put(
+        "/api/sops/MW-001",
+        headers=admin_headers,
+        json={
+            "version_number": "1.0",
+            "sections": [
+                {
+                    "section_number": 7,
+                    "title": "Procedure / Workflow",
+                    "content": "Synthetic intake procedure for RBAC verification.",
+                }
+            ],
+        },
+    )
+    assert edit_res.status_code == 200
+
     assert (
         client.post(
-            "/api/sops",
+            "/api/sops/MW-001/review",
             headers=admin_headers,
-            json={
-                "sop_code": "MW-001",
-                "title": "Incident Intake and Registration",
-                "owner_department": "Operations",
-            },
+            json={"target_status": "review", "comment": "Submit for review"},
         ).status_code
-        == 501
+        == 200
     )
     assert (
         client.post(
-            "/api/sops/MW-001/publish",
+            "/api/sops/MW-001/approve",
             headers=admin_headers,
-            json={"target_status": "published", "comment": "Publish approved SOP"},
+            json={"target_status": "approved", "comment": "Approve reviewed SOP"},
         ).status_code
-        == 501
+        == 200
     )
+    pub_res = client.post(
+        "/api/sops/MW-001/publish",
+        headers=admin_headers,
+        json={"target_status": "published", "comment": "Publish approved SOP"},
+    )
+    assert pub_res.status_code == 200
+    assert pub_res.json()["status"] == "published"
 
 
 @pytest.mark.parametrize(

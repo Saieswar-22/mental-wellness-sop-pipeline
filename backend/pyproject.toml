@@ -26,6 +26,7 @@ api = [
   "python-multipart>=0.0.12",
   "typer>=0.15,<1.0",
   "httpx>=0.27,<1.0",
+  "pymupdf>=1.24",
 ]
 rag = [
   "sentence-transformers>=3.0",

@@ -34,6 +34,11 @@ def test_alembic_upgrade_and_downgrade_roundtrip(tmp_path: Path) -> None:
         "workflow_runs",
         "agent_executions",
         "agent_outputs",
+        "sops",
+        "sop_versions",
+        "sop_sections",
+        "sop_references",
+        "sop_approvals",
         "alembic_version",
     }.issubset(tables)
 
@@ -45,9 +50,24 @@ def test_alembic_upgrade_and_downgrade_roundtrip(tmp_path: Path) -> None:
     assert "workflow_runs" not in tables_after_downgrade
     assert "agent_executions" not in tables_after_downgrade
     assert "agent_outputs" not in tables_after_downgrade
+    assert "sops" not in tables_after_downgrade
+    assert "sop_versions" not in tables_after_downgrade
+    assert "sop_sections" not in tables_after_downgrade
+    assert "sop_references" not in tables_after_downgrade
+    assert "sop_approvals" not in tables_after_downgrade
 
     command.upgrade(alembic_cfg, "head")
-    assert {"users", "workflow_runs", "agent_executions", "agent_outputs"}.issubset(
+    assert {
+        "users",
+        "workflow_runs",
+        "agent_executions",
+        "agent_outputs",
+        "sops",
+        "sop_versions",
+        "sop_sections",
+        "sop_references",
+        "sop_approvals",
+    }.issubset(
         set(inspect(engine).get_table_names())
     )
 
@@ -68,6 +88,11 @@ def test_alembic_generates_postgresql_ddl_offline(capsys: pytest.CaptureFixture[
     assert "CREATE TABLE workflow_runs" in sql_text
     assert "CREATE TABLE agent_executions" in sql_text
     assert "CREATE TABLE agent_outputs" in sql_text
+    assert "CREATE TABLE sops" in sql_text
+    assert "CREATE TABLE sop_versions" in sql_text
+    assert "CREATE TABLE sop_sections" in sql_text
+    assert "CREATE TABLE sop_references" in sql_text
+    assert "CREATE TABLE sop_approvals" in sql_text
 
 
 def test_admin_user_creation_and_audit_trail_persistence(
@@ -147,6 +172,11 @@ def test_postgres_live_migration_and_connectivity() -> None:
         "workflow_runs",
         "agent_executions",
         "agent_outputs",
+        "sops",
+        "sop_versions",
+        "sop_sections",
+        "sop_references",
+        "sop_approvals",
     }.issubset(
         set(inspect(engine).get_table_names())
     )
