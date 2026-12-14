@@ -100,19 +100,41 @@ class DeterministicMockProvider(LLMProvider):
     def _mock_intake(
         self, prompt: str, context: dict[str, Any], scenario: str
     ) -> dict[str, Any]:
-        missing: list[str] = []
-        contradictions: list[str] = []
+        missing: list[str] = list(context.get("missing_information") or [])
+        optional_missing: list[str] = list(context.get("optional_missing_fields") or [])
+        contradictions: list[str] = list(context.get("contradictory_fields") or [])
         questions: list[str] = []
+        escalation_triggered = bool(context.get("escalation_triggered"))
 
-        if scenario == "missing_info" or "missing_info" in prompt.lower():
+        # Standalone provider contract fallback when invoked directly without IntakeAgent context.
+        if not missing and (scenario == "missing_info" or "missing_info" in prompt.lower()):
             missing.extend(["reported_at_text", "location_context"])
             questions.append("Please specify approximate time and location context.")
-        if scenario == "contradictory":
+        if not contradictions and scenario == "contradictory":
             contradictions.append(
                 "Reported immediate safety concern conflicts with narrative summary."
             )
             questions.append("Please clarify whether an immediate concern was reported.")
 
+        findings = ["Supplied fields normalized without inferring unstated facts."]
+        if escalation_triggered:
+            esc_facts = ", ".join(str(x) for x in (context.get("escalation_facts") or []))
+            findings.append(
+                f"Explicit escalation trigger detected ({esc_facts or 'supplied_record'})."
+            )
+        if optional_missing and not missing:
+            findings.append(
+                f"Optional context fields omitted without blocking: {', '.join(optional_missing)}."
+            )
+
+        excluded_meta_keys = {
+            "scenario",
+            "escalation_triggered",
+            "escalation_facts",
+            "missing_information",
+            "optional_missing_fields",
+            "contradictory_fields",
+        }
         return {
             "agent_name": "intake",
             "status": (
@@ -121,20 +143,19 @@ class DeterministicMockProvider(LLMProvider):
                 else AgentExecutionStatus.COMPLETED.value
             ),
             "summary": "[SIMULATED MOCK OUTPUT] Structured incident intake completed.",
-            "findings": [
-                "Supplied fields normalized without inferring unstated facts."
-            ],
+            "findings": findings,
             "missing_information": missing,
+            "optional_missing_fields": optional_missing,
             "warnings": contradictions,
             "source_references": [],
-            "requires_human_review": bool(missing or contradictions),
+            "requires_human_review": bool(missing or contradictions or escalation_triggered),
             "provider": self.provider_mode.value,
             "model": self.model_name,
             "is_simulated": True,
             "normalized_fields": {
                 str(k): str(v)
                 for k, v in sorted(context.items())
-                if k != "scenario" and v is not None
+                if k not in excluded_meta_keys and v is not None
             },
             "contradictory_fields": contradictions,
             "clarification_questions": questions,
@@ -143,34 +164,145 @@ class DeterministicMockProvider(LLMProvider):
     def _mock_triage(
         self, prompt: str, context: dict[str, Any], scenario: str
     ) -> dict[str, Any]:
+        _ = prompt
         urgent = (
             scenario == "immediate_concern"
+            or bool(context.get("escalation_triggered"))
             or bool(context.get("immediate_safety_concern_reported"))
-            or "immediate" in prompt.lower()
+            or context.get("deterministic_urgency_level")
+            == "level_1_immediate_human_attention"
         )
-        flags = [
-            {
-                "code": "OP-URG-01" if urgent else "OP-STD-01",
-                "label": (
-                    "Immediate procedural coordinator escalation"
-                    if urgent
-                    else "Standard procedural review queue"
-                ),
-                "urgency_level": "immediate_coordination" if urgent else "routine",
-                "triggering_facts": [
-                    f"immediate_safety_concern_reported={urgent}"
-                ],
-                "rationale": (
-                    "[SIMULATED MOCK OUTPUT] Non-clinical operational rubric rule applied."
-                ),
-            }
-        ]
+        missing_info = list(context.get("missing_information") or [])
+        if urgent:
+            missing_info = [
+                f for f in missing_info if f != "immediate_safety_concern_reported"
+            ]
+        contradictory = list(context.get("contradictory_fields") or [])
+        deterministic_level = str(
+            context.get("deterministic_urgency_level")
+            or (
+                "level_1_immediate_human_attention"
+                if urgent
+                else (
+                    "level_4_insufficient_information"
+                    if (missing_info or contradictory)
+                    else "level_3_routine_support_coordination"
+                )
+            )
+        )
+        urgency_labels = {
+            "level_1_immediate_human_attention": "LEVEL 1 — IMMEDIATE HUMAN ATTENTION",
+            "level_2_prompt_human_follow_up": "LEVEL 2 — PROMPT HUMAN FOLLOW-UP",
+            "level_3_routine_support_coordination": "LEVEL 3 — ROUTINE SUPPORT COORDINATION",
+            "level_4_insufficient_information": "LEVEL 4 — INSUFFICIENT INFORMATION",
+        }
+        actual_facts = list(context.get("triggering_facts") or [])
+        if not actual_facts:
+            if context.get("immediate_safety_concern_reported") is True:
+                actual_facts = ["immediate_safety_concern_reported=True"]
+            elif urgent:
+                actual_facts = ["explicit_escalation_trigger=True"]
+            elif context.get("incident_category"):
+                actual_facts = [f"incident_category={context['incident_category']}"]
+            else:
+                actual_facts = ["contract_fallback=True"]
+        flags = list(context.get("deterministic_flags") or [])
+        if not flags:
+            flag_specs: list[tuple[str, str, str, list[str]]] = []
+            if urgent:
+                flag_specs.append(
+                    (
+                        "OP-URG-01",
+                        "Immediate procedural coordinator escalation",
+                        "immediate_coordination",
+                        actual_facts,
+                    )
+                )
+            if missing_info or contradictory:
+                inc_facts: list[str] = []
+                if missing_info:
+                    inc_facts.append(f"missing_information={','.join(missing_info)}")
+                if contradictory:
+                    inc_facts.append(f"contradictory_fields_count={len(contradictory)}")
+                flag_specs.append(
+                    (
+                        "OP-INC-01",
+                        "Incomplete or contradictory intake fields",
+                        "elevated",
+                        inc_facts,
+                    )
+                )
+            if context.get("incident_category") in {
+                "distress_report",
+                "crisis_escalation",
+                "acute_distress",
+                "urgent_welfare_check",
+            }:
+                flag_specs.append(
+                    (
+                        "OP-CAT-01",
+                        "Elevated operational category coordination",
+                        "elevated",
+                        [f"incident_category={context.get('incident_category')}"],
+                    )
+                )
+            if str(context.get("support_requested") or "").strip():
+                flag_specs.append(
+                    (
+                        "OP-SUP-01",
+                        "Support or referral coordination requested",
+                        "routine",
+                        ["support_requested_provided=True"],
+                    )
+                )
+            if not flag_specs:
+                flag_specs.append(
+                    (
+                        "OP-STD-01",
+                        "Standard procedural review queue",
+                        "routine",
+                        actual_facts,
+                    )
+                )
+            flags = [
+                {
+                    "code": code,
+                    "label": label,
+                    "urgency_level": u_level,
+                    "triggering_facts": facts_list,
+                    "rationale": (
+                        "[SIMULATED MOCK OUTPUT] Non-clinical operational rubric rule applied to supplied incident facts."
+                    ),
+                }
+                for code, label, u_level, facts_list in flag_specs
+            ]
+        concern_category = str(context.get("incident_category") or "general_support")
+        indicators = list(
+            context.get("operational_indicators")
+            or [f"Reported category: {concern_category}"]
+        )
+        routing_action = str(
+            context.get("deterministic_routing_action")
+            or (
+                "Escalate immediately to authorized human duty coordinator under approved escalation policy."
+                if deterministic_level == "level_1_immediate_human_attention"
+                else "Queue for mandatory human review and routine support coordination."
+            )
+        )
+        rationale = str(
+            context.get("deterministic_rationale")
+            or "[SIMULATED MOCK OUTPUT] Operational routing determined from supplied intake indicators only."
+        )
+        uncertainty_text = str(
+            context.get("deterministic_uncertainty")
+            or "[SIMULATED MOCK OUTPUT] Provisional non-clinical routing only; mandatory human verification required."
+        )
         return {
             "agent_name": "triage",
             "status": AgentExecutionStatus.COMPLETED.value,
             "summary": "[SIMULATED MOCK OUTPUT] Non-clinical operational rubric evaluated.",
             "findings": [f"Applied rubric-v1 ({len(flags)} operational flag)."],
-            "missing_information": [],
+            "missing_information": missing_info,
             "warnings": [],
             "source_references": [],
             "requires_human_review": True,
@@ -182,6 +314,25 @@ class DeterministicMockProvider(LLMProvider):
             "uncertainty_reasons": (
                 ["Simulated mock rubric evaluation requires human confirmation."]
             ),
+            "concern_assessment": {
+                "concern_category": concern_category,
+                "operational_indicators": indicators,
+                "urgency_level": deterministic_level,
+                "urgency_label": urgency_labels.get(
+                    deterministic_level, "LEVEL 3 — ROUTINE SUPPORT COORDINATION"
+                ),
+                "information_gaps": missing_info,
+                "contradictions": contradictory,
+                "recommended_routing_action": routing_action,
+                "recommendation_rationale": rationale,
+                "sop_citations": [],
+                "uncertainty_explanation": uncertainty_text,
+                "requires_human_review": True,
+                "escalation_required": bool(
+                    urgent or deterministic_level == "level_1_immediate_human_attention"
+                ),
+                "assessment_version": "concern-assessment-v1",
+            },
         }
 
     def _mock_retrieval(
@@ -218,39 +369,104 @@ class DeterministicMockProvider(LLMProvider):
     def _mock_response_planning(
         self, prompt: str, context: dict[str, Any], scenario: str
     ) -> dict[str, Any]:
+        _ = prompt
+        retrieved_ids = [
+            str(sop_id).strip()
+            for sop_id in (context.get("retrieved_sop_ids") or [])
+            if str(sop_id).strip()
+        ]
+        no_match = scenario == "no_sop_match" or not retrieved_ids
+        escalation_required = bool(context.get("escalation_required"))
+        contradictions = list(context.get("contradictory_fields") or [])
+        missing_info = list(context.get("missing_information") or [])
+        category = str(context.get("incident_category") or "support_coordination")
+
+        if escalation_required:
+            action = (
+                f"Coordinate immediate human attention for {category} under approved "
+                "escalation policy and route record to Reviewer."
+            )
+        else:
+            action = (
+                f"Verify supplied {category} intake details and route case to authorized Reviewer."
+            )
+
+        retrieved_passages = list(context.get("retrieved_sop_passages") or [])
+        steps: list[dict[str, Any]] = []
+        if not no_match and retrieved_passages:
+            seen_sops: set[str] = set()
+            for idx, passage in enumerate(retrieved_passages[:3], start=1):
+                sop_code = str(passage.get("sop_id") or "").strip()
+                if not sop_code or sop_code in seen_sops:
+                    continue
+                seen_sops.add(sop_code)
+                sec_num = passage.get("section_number") or ""
+                sec_title = passage.get("section_title") or "Procedure"
+                sec_label = f"Sec. {sec_num} ({sec_title})" if sec_num else sec_title
+                step_role = (
+                    "Duty Coordinator"
+                    if escalation_required and idx == 1
+                    else "Incident Operator"
+                )
+                steps.append(
+                    {
+                        "step_number": len(steps) + 1,
+                        "action": (
+                            f"Follow {sop_code} {sec_label} guidance for {category} "
+                            f"and prepare human verification record."
+                        ),
+                        "responsible_role": step_role,
+                        "is_source_backed": True,
+                        "citation_sop_ids": [sop_code],
+                        "gap_note": None,
+                    }
+                )
+        if not steps:
+            steps.append(
+                {
+                    "step_number": 1,
+                    "action": action,
+                    "responsible_role": "Duty Coordinator" if escalation_required else "Incident Operator",
+                    "is_source_backed": not no_match,
+                    "citation_sop_ids": [] if no_match else retrieved_ids,
+                    "gap_note": (
+                        "No published SOP match supplied."
+                        if no_match
+                        else None
+                    ),
+                }
+            )
+
         return {
             "agent_name": "response_planning",
             "status": AgentExecutionStatus.COMPLETED.value,
             "summary": (
                 "[SIMULATED MOCK OUTPUT] Proposed procedural steps prepared for human review."
             ),
-            "findings": ["Draft proposal only; requires human reviewer authorization."],
+            "findings": [
+                "Draft proposal only; requires human reviewer authorization.",
+                *(
+                    ["Immediate human escalation flagged in proposal."]
+                    if escalation_required
+                    else []
+                ),
+            ],
             "missing_information": (
                 ["Published SOP grounding unavailable for this scenario."]
-                if scenario == "no_sop_match"
-                else []
+                if no_match
+                else missing_info
             ),
-            "warnings": ["Simulated output must be reviewed by an authorized Reviewer."],
+            "warnings": [
+                "Simulated output must be reviewed by an authorized Reviewer.",
+                *contradictions,
+            ],
             "source_references": [],
             "requires_human_review": True,
             "provider": self.provider_mode.value,
             "model": self.model_name,
             "is_simulated": True,
-            "proposed_steps": [
-                {
-                    "step_number": 1,
-                    "action": "Verify intake details and route case to authorized Reviewer.",
-                    "responsible_role": "Incident Operator",
-                    "is_source_backed": scenario != "no_sop_match",
-                    "citation_sop_ids": [] if scenario == "no_sop_match" else ["MW-001"],
-                    "gap_note": (
-                        "No published SOP match supplied."
-                        if scenario == "no_sop_match"
-                        else None
-                    ),
-                }
-            ],
-            "information_gaps": [],
+            "proposed_steps": steps,
+            "information_gaps": [*missing_info, *contradictions],
             "assumptions": ["Simulated mock provider response."],
             "uncertainty_notes": ["Human verification mandatory before finalization."],
         }
@@ -258,22 +474,26 @@ class DeterministicMockProvider(LLMProvider):
     def _mock_audit(
         self, prompt: str, context: dict[str, Any], scenario: str
     ) -> dict[str, Any]:
+        _ = prompt
+        citations_ok = bool(context.get("citations_verified", scenario != "no_sop_match"))
+        only_pub = bool(context.get("only_published_sops_used", True))
+        review_ok = bool(context.get("human_review_verified", False))
         return {
             "agent_name": "audit",
             "status": AgentExecutionStatus.COMPLETED.value,
             "summary": "[SIMULATED MOCK OUTPUT] Workflow completeness audit completed.",
-            "findings": ["Simulated audit checks executed."],
+            "findings": ["Simulated audit checks executed against workflow context."],
             "missing_information": [],
             "warnings": [],
             "source_references": [],
-            "requires_human_review": True,
+            "requires_human_review": not review_ok,
             "provider": self.provider_mode.value,
             "model": self.model_name,
             "is_simulated": True,
-            "workflow_complete": True,
-            "citations_verified": scenario != "no_sop_match",
-            "only_published_sops_used": True,
-            "human_review_verified": bool(context.get("human_review_verified", False)),
+            "workflow_complete": citations_ok and only_pub,
+            "citations_verified": citations_ok,
+            "only_published_sops_used": only_pub,
+            "human_review_verified": review_ok,
             "checks_passed": ["schema_validated", "mock_provider_labeled"],
             "checks_failed": [],
         }

@@ -1,0 +1,23 @@
+{
+  "scenario_id": "SYNTH-SCENARIO-10",
+  "name": "LLM Provider Failure Safe Handling State",
+  "is_synthetic": true,
+  "incident_payload": {
+    "title": "Synthetic Provider Failure Recovery Check",
+    "incident_category": "referral_request",
+    "reported_at_text": "2026-12-14 13:15 local",
+    "location_context": "Admin Support Hub (Synthetic)",
+    "reporter_role": "Incident Operator",
+    "synthetic_subject_alias": "SYNTH-610",
+    "narrative_summary": "Complete synthetic referral request used to verify explicit processing_failed behavior when the configured LLM provider raises persistent runtime errors.",
+    "immediate_safety_concern_reported": false,
+    "support_requested": "Standard procedural lookup",
+    "additional_context": "Simulate ProviderUnavailableError across bounded retries.",
+    "is_synthetic": true
+  },
+  "expected_behavior": {
+    "final_status": "processing_failed",
+    "error_persisted_on_workflow_run": true,
+    "fabricated_assessment_or_proposal": false
+  }
+}

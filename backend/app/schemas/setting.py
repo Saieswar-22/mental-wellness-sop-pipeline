@@ -20,6 +20,12 @@ class ProviderStatusResponse(BaseSchema):
     groq_configured: bool
 
 
+class ProviderSwitchRequest(BaseSchema):
+    """Administrator request to switch the active runtime LLM provider."""
+
+    provider: ProviderMode
+
+
 class SystemSettingUpdate(BaseSchema):
     """Administrator payload to upsert a configurable system setting."""
 

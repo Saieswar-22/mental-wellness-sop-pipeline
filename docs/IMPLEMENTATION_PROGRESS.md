@@ -142,7 +142,28 @@
 - [x] Create `ai_interaction_log/exports/EXPORT_CHECKLIST.md` preserving existing `ai_interaction_log/README.md` rules without fabricating transcripts or share links
 - [ ] Export actual AI conversation transcripts and platform shareable links into `ai_interaction_log/exports/` *(Pending manual user action)*
 
+## Phase 10.1 Checklist (Deployment Compatibility Audit — Uncommitted Pending Review)
+
+- [x] Inspect `pyproject.toml`, `Dockerfile`, `docker-compose.yml`, RAG embeddings/FAISS storage, and DB/Alembic config
+- [x] Build actual backend Docker image (`10.1 GB` / `10,087,326,842` bytes; `6.2 GB` `site-packages` incl. `3.0 GB` `nvidia`, `1.2 GB` `torch`, `999 MB` `triton`)
+- [x] Measure Linux container RAM (`154.81 MB` startup-only -> `944.22 MB` model load -> `1004.08 MB` peak HWM with SentenceTransformer + FAISS)
+- [x] Verify container mock mode (`GROQ_API_KEY` unset, 5-agent workflow) and persistent volume vs ephemeral wipe + DB rebuild
+- [x] Evaluate Render Free, Railway Free/Trial/Hobby, Vercel Python Functions, and Supabase PostgreSQL compatibility in `docs/deployment/backend-compatibility-report.md`
+- [x] Re-run backend regression suite with live PostgreSQL (`99 passed, 0 failed, 0 skipped`)
+
+## WHO Knowledge Base Seeding & Phase 10.4 Checklist
+
+- [x] Verify official WHO *Psychological First Aid: Guide for Field Workers* (2011, ISBN `9789241548205`) primary PDF text and exact chapters/pages (`docs/source-register.md`) and pre-load all 8 published SOPs (`MW-001`–`MW-008`, 112 FAISS chunks) via idempotent `scripts/seed_knowledge_base.py` (`backend/tests/test_seed_knowledge_base.py`)
+- [x] Upgrade `TriageAgent`, `rubric.py`, `DeterministicMockProvider`, `AuditAgent`, and `PipelineOrchestrator` with hybrid non-clinical `ConcernAssessment` (`concern-assessment-v1`) and 4 operational routing levels (`LEVEL 1`–`LEVEL 4`) enforcing non-downgrade and anti-fabrication guardrails
+- [x] Add `ProposedResponse.concern_assessment_json`, Alembic migration `0006_concern_assessment`, and `incident_service.py` serialization
+- [x] Implement `<ConcernAssessmentCard />` in React (`IncidentDetailPage.tsx` Overview & Proposed Response tabs, plus `HumanReviewPage.tsx` Reviewer workspace) distinguishing provisional AI output from human verification
+- [x] Add Phase 10.4 synthetic scenarios (`synthetic_data/scenarios/06..10*.json`), `backend/tests/test_concern_assessment.py`, and frontend component test coverage
+- [x] Update `docs/project-blueprint.md`, `docs/architecture.md`, `docs/IMPLEMENTATION_PROGRESS.md`, and `docs/AI_HANDOVER.md` and run full backend, frontend, and E2E verification
+- [x] Complete full-system E2E audit (`docs/deployment/system-audit-report.md`), remediate all 5 prioritized defects + TEST 1/TEST 2 assessment fixes + UI default-category Level 4 bug; harden `GroqProvider` envelope resilience across all 5 agents and align `PipelineOrchestrator` execution order (`Intake -> deterministic pre-rubric + FAISS SOPRetrieval -> Triage/ConcernAssessment (with actual narrative + indicators + retrieved SOP passages) -> ResponsePlanning (with narrative + indicators + retrieved SOP text) -> Audit -> Human Review`) with regression coverage for both mock and Groq modes (`120` backend pytest incl. live PostgreSQL, `12` Vitest + Vite build, `7` Chromium Playwright E2E)
+- [x] Implement Administrator runtime **AI Provider Switcher** (`PUT /api/settings/provider`, non-secret PostgreSQL `system_settings` persistence across restarts, `GROQ_API_KEY` validation against Groq before switching, in-flight workflow provider pinning, Settings UI cards/feedback, and per-execution `ProviderBadge` metadata in `IncidentDetailPage` & `AgentExecutionsPage`)
+- [x] Complete **Final System Logic Audit & Defect Remediation** (`docs/deployment/system-audit-report.md` Sections 10–11): fixed stale `runs[0]`/`proposals[0]` UI selection and cross-incident form leakage, enforced strict anti-fabrication & human-role guardrails in `rubric.py` / `response_planning_agent.py` / `groq_provider.py`, eliminated un-cited internal Human Reviewer meta-steps (Scenario B `4/4` backed), fixed `MW-003` Sec. 8 `"superseding software workflow steps"` paraphrase verification while blocking invented SLAs/contacts (Scenario C), added prominent Reviewer contradiction alerts in `HumanReviewPage.tsx` & `IncidentDetailPage.tsx`, retained `provider`/`model`/`cited_sops`/`evidence_references` on `proposal.created`, `review.*`, and `incident.finalized` audit events, tightened trailing negation & routine `"today"` markers, added verbatim follow-up contradiction detection, and protected active FAISS pointer on failed indexing. Verified post-final-edit with **70 passed** focused backend tests (`test_concern_assessment.py`, `test_agents_and_orchestrator.py`, `test_workflows.py`, `test_rbac_endpoints.py`), **15 passed** Vitest + `tsc -b && vite build`, and live `groq/openai/gpt-oss-20b` verification of Scenarios B (`4/4` backed), C (`4/4` backed, Level 1 unblocked), E (`3/3` backed, Level 4 contradictions preserved), and `incident.finalized` audit evidence (prior pre-refinement full run: `127` backend / `7` Chromium E2E).
+
 ## Next Steps
 
-1. **User Action Required (Assignment Disclosure):** Export genuine AI conversation files and real platform share links into `ai_interaction_log/exports/` and index them in `ai_interaction_log/README.md`.
-2. Await explicit user sign-off on deployment target (`AWS Amplify + container backend` vs `Vercel + Render + Neon`), confirmed jurisdiction/organization settings (`OD-001`–`OD-003`), and cloud cost budgets/billing alerts before beginning **Phase 10 — Deployment**.
+1. Review `docs/deployment/backend-compatibility-report.md` and confirm Phase 10.2 optimization / hosting choice (`Railway Hobby` vs optional CPU-only PyTorch optimization) prior to committing or provisioning cloud resources.
+2. **User Action Required (Assignment Disclosure):** Export genuine AI conversation files and real platform share links into `ai_interaction_log/exports/` and index them in `ai_interaction_log/README.md`.

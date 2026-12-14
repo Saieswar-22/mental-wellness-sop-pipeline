@@ -2,21 +2,25 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Save } from "lucide-react";
+import { CheckCircle2, Cpu, RefreshCw, Save, WifiOff } from "lucide-react";
 import { fetchHealth } from "../api/auth";
 import {
   getProviderStatus,
   listSystemSettings,
+  switchProvider,
   upsertSystemSetting,
 } from "../api/settings";
+import { useAuth } from "../auth/AuthContext";
 import { AlertBanner } from "../components/ui/AlertBanner";
 import { Card } from "../components/ui/Card";
 import { EmptyState, LoadingState } from "../components/ui/EmptyState";
 import { ProviderBadge } from "../components/ui/ProviderBadge";
+import type { ProviderMode } from "../types/common";
 import { formatDateTime, getErrorMessage } from "../utils/format";
 import { settingUpdateSchema, type SettingUpdateFormValues } from "../validation/admin";
 
 export function SettingsPage() {
+  const { refreshProviderStatus } = useAuth();
   const queryClient = useQueryClient();
   const [feedback, setFeedback] = useState<{
     tone: "success" | "error";
@@ -41,6 +45,24 @@ export function SettingsPage() {
   const form = useForm<SettingUpdateFormValues>({
     resolver: zodResolver(settingUpdateSchema),
     defaultValues: { key: "", value: "", description: "" },
+  });
+
+  const switchMutation = useMutation({
+    mutationFn: (targetProvider: ProviderMode) => switchProvider(targetProvider),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData(["settings", "provider-status"], updated);
+      await refreshProviderStatus(updated);
+      setFeedback({
+        tone: "success",
+        text: `Active AI provider switched to ${updated.provider === "mock" ? "Mock (deterministic offline mode)" : "Groq (real LLM mode)"} (${updated.model}). New workflow runs will use this provider; any workflow already in progress continues on its starting provider.`,
+      });
+      void queryClient.invalidateQueries({ queryKey: ["settings"] });
+      void queryClient.invalidateQueries({ queryKey: ["health"] });
+    },
+    onError: (err) => {
+      setFeedback({ tone: "error", text: getErrorMessage(err) });
+      void queryClient.invalidateQueries({ queryKey: ["settings", "provider-status"] });
+    },
   });
 
   const saveMutation = useMutation({
@@ -104,6 +126,96 @@ export function SettingsPage() {
                   </dd>
                 </div>
               </dl>
+
+              <div className="border-t border-slate-200 pt-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  AI Provider Switcher
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Switch active runtime provider without restarting FastAPI. Selection is
+                  persisted across restarts without storing API secrets in the database or
+                  frontend.
+                </p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    disabled={
+                      switchMutation.isPending || providerQuery.data.provider === "mock"
+                    }
+                    onClick={() => switchMutation.mutate("mock")}
+                    className={`flex items-start justify-between rounded-lg border p-3 text-left transition-colors ${
+                      providerQuery.data.provider === "mock"
+                        ? "border-amber-400 bg-amber-50/70"
+                        : "border-slate-200 bg-white hover:border-slate-400"
+                    } disabled:cursor-not-allowed disabled:opacity-80`}
+                  >
+                    <div>
+                      <div className="flex items-center gap-1.5 font-semibold text-slate-900">
+                        <WifiOff className="h-3.5 w-3.5 text-amber-600" />
+                        <span>Mock (Offline Mode)</span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-slate-600">
+                        Deterministic simulated responses without credentials or internet.
+                      </p>
+                    </div>
+                    {providerQuery.data.provider === "mock" && (
+                      <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+                        <CheckCircle2 className="h-3 w-3" />
+                        Active
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={
+                      switchMutation.isPending || providerQuery.data.provider === "groq"
+                    }
+                    onClick={() => switchMutation.mutate("groq")}
+                    className={`flex items-start justify-between rounded-lg border p-3 text-left transition-colors ${
+                      providerQuery.data.provider === "groq"
+                        ? "border-teal-500 bg-teal-50/70"
+                        : "border-slate-200 bg-white hover:border-slate-400"
+                    } disabled:cursor-not-allowed disabled:opacity-80`}
+                  >
+                    <div>
+                      <div className="flex items-center gap-1.5 font-semibold text-slate-900">
+                        <Cpu className="h-3.5 w-3.5 text-teal-600" />
+                        <span>Groq (Real LLM Mode)</span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-slate-600">
+                        Validates server-side GROQ_API_KEY before activating live LLM calls.
+                      </p>
+                    </div>
+                    {providerQuery.data.provider === "groq" && (
+                      <span className="inline-flex items-center gap-1 rounded bg-teal-100 px-1.5 py-0.5 text-[10px] font-semibold text-teal-900">
+                        <CheckCircle2 className="h-3 w-3" />
+                        Active
+                      </span>
+                    )}
+                  </button>
+                </div>
+
+                {switchMutation.isPending && (
+                  <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-sky-700">
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    <span>Validating provider configuration and applying switch...</span>
+                  </p>
+                )}
+              </div>
+
+              {!providerQuery.data.groq_configured && (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                  <p className="font-semibold text-slate-900">Enabling Groq LLM Provider</p>
+                  <p className="mt-1">
+                    Set <code className="font-mono">GROQ_API_KEY</code> (and optionally{" "}
+                    <code className="font-mono">GROQ_MODEL</code>) in the untracked{" "}
+                    <code className="font-mono">backend/.env</code> file, then switch to Groq
+                    above. Send only synthetic or governance-approved data to external
+                    providers.
+                  </p>
+                </div>
+              )}
             </div>
           ) : null}
         </Card>

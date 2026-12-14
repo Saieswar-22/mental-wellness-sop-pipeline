@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     # AI Provider Selection (Mock mode is mandatory default)
     llm_provider: Literal["mock", "groq"] = "mock"
     groq_api_key: Optional[str] = None
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-20b"
     groq_timeout_seconds: int = Field(default=30, ge=1, le=120)
 
     # RAG & Storage

@@ -39,8 +39,39 @@ class IntakeAgentOutput(AgentOutputEnvelope):
 
     agent_name: Literal[AgentName.INTAKE] = AgentName.INTAKE
     normalized_fields: dict[str, str] = Field(default_factory=dict)
+    optional_missing_fields: list[str] = Field(default_factory=list)
     contradictory_fields: list[str] = Field(default_factory=list)
     clarification_questions: list[str] = Field(default_factory=list)
+
+
+ConcernUrgencyLevel = Literal[
+    "level_1_immediate_human_attention",
+    "level_2_prompt_human_follow_up",
+    "level_3_routine_support_coordination",
+    "level_4_insufficient_information",
+]
+
+
+class ConcernAssessment(BaseSchema):
+    """Non-clinical operational concern assessment and routing recommendation."""
+
+    concern_category: str = Field(..., min_length=1)
+    operational_indicators: list[str] = Field(default_factory=list)
+    incident_indicators: list[str] = Field(default_factory=list)
+    deterministic_rule_triggers: list[str] = Field(default_factory=list)
+    sop_derived_instructions: list[str] = Field(default_factory=list)
+    unsupported_claims_flagged: list[str] = Field(default_factory=list)
+    urgency_level: ConcernUrgencyLevel
+    urgency_label: str = Field(..., min_length=1)
+    information_gaps: list[str] = Field(default_factory=list)
+    contradictions: list[str] = Field(default_factory=list)
+    recommended_routing_action: str = Field(..., min_length=1)
+    recommendation_rationale: str = Field(..., min_length=1)
+    sop_citations: list[SourceReference] = Field(default_factory=list)
+    uncertainty_explanation: str = Field(..., min_length=1)
+    requires_human_review: Literal[True] = True
+    escalation_required: bool = False
+    assessment_version: str = Field(default="concern-assessment-v1", min_length=1)
 
 
 class OperationalFlag(BaseSchema):
@@ -66,6 +97,7 @@ class TriageAgentOutput(AgentOutputEnvelope):
             "risk score, or safety determination."
         )
     )
+    concern_assessment: Optional[ConcernAssessment] = None
 
 
 class RetrievedPassage(BaseSchema):

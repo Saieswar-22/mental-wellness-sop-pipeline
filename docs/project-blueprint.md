@@ -254,20 +254,27 @@ Responsibilities:
 
 Must not infer facts that were not supplied.
 
-### 6.2 Triage Agent
+### 6.2 Triage Agent & Non-Clinical Concern Assessment
 
 Responsibilities:
-- Apply the project's documented, non-clinical operational rubric.
-- Identify administrative urgency indicators and missing information.
-- Explain which supplied facts caused an operational flag.
-- Identify uncertainty and recommend human review when required.
+- Apply the project's documented, non-clinical operational rubric (`rubric-v1`) and hybrid concern assessment (`concern-assessment-v1`).
+- Classify each submitted record into one of four **operational support-routing levels** (strictly non-clinical):
+  - `LEVEL 1 — IMMEDIATE HUMAN ATTENTION`: Supplied record contains explicit escalation triggers under approved policy (never delayed behind the ordinary review queue; cannot be downgraded by an LLM).
+  - `LEVEL 2 — PROMPT HUMAN FOLLOW-UP`: Supplied record indicates elevated operational concern or time-sensitive/daily-functioning disruption requiring prompt outreach.
+  - `LEVEL 3 — ROUTINE SUPPORT COORDINATION`: No immediate escalation indicator identified and supplied fields are complete; routine human coordination and follow-up are recommended *(never indicates safety clearance or that human support is unnecessary)*.
+  - `LEVEL 4 — INSUFFICIENT INFORMATION`: Supplied fields are incomplete or contradictory, preventing reliable operational routing until clarified.
+- Extract operational indicators strictly from supplied facts, list information gaps/contradictions, attach published SOP citations (via retrieval integration), explain uncertainty, and enforce `requires_human_review=True`.
+
+Distinction between Operational Routing and Clinical Assessment:
+- **Operational routing** determines procedural priority, human outreach timing, missing-information requests, and relevant published SOP guidance using supplied intake facts and approved institutional rules.
+- **Clinical assessment** involves clinical diagnosis, symptom evaluation, validated psychiatric risk scoring, or treatment planning — **strictly prohibited** in this pipeline.
 
 Restrictions:
 - No diagnosis.
 - No clinical risk score.
 - No claim that a person is safe or unsafe.
 - No replacement of professional or emergency judgment.
-- The rubric must be transparent, versioned, and reviewed by appropriate organizational stakeholders before operational use.
+- The rubric and assessment rules must remain transparent, versioned, deterministically guardrailed against LLM downgrades or fabricated evidence, and reviewed by appropriate organizational stakeholders before operational use.
 
 ### 6.3 SOP Retrieval Agent
 

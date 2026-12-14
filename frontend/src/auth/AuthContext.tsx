@@ -13,6 +13,7 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
   refreshSession: () => Promise<void>;
+  refreshProviderStatus: (nextStatus?: ProviderStatus) => Promise<void>;
   hasPermission: (permission: string) => boolean;
 }
 
@@ -76,6 +77,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [refreshSession]
   );
 
+  const refreshProviderStatus = useCallback(
+    async (nextStatus?: ProviderStatus) => {
+      if (nextStatus) {
+        setProviderStatus(nextStatus);
+        return;
+      }
+      if (!getStoredToken()) {
+        setProviderStatus(null);
+        return;
+      }
+      try {
+        const status = await getProviderStatus();
+        setProviderStatus(status);
+      } catch {
+        setProviderStatus(null);
+      }
+    },
+    []
+  );
+
   const hasPermission = useCallback(
     (permission: string) => permissions.includes(permission),
     [permissions]
@@ -92,6 +113,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         logout: clearSession,
         refreshSession,
+        refreshProviderStatus,
         hasPermission,
       }}
     >

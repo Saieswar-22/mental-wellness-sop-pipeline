@@ -1,14 +1,14 @@
 # Authoritative Source Register
 
-All operational, document-control, legal, and regulatory claims in SOPs and documentation must be backed by verified entries in this register. Sources with pending page/section verification must not be cited as verified procedural rules in published SOPs until checked against the primary text.
+All operational, document-control, legal, and regulatory claims in SOPs and documentation must be backed by verified entries in this register. Sources with pending verification must not be cited as verified procedural rules in published SOPs until checked against the primary text.
 
 ## 1. Operational Guidance Sources
 
 | Source ID | Verification Status | Title | Issuing Organization / Publisher | Publication / Effective Date | Version / Edition | Exact Location Referenced | Official URL | Date Accessed | Used By |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `SRC-001` | **Pending exact page/section verification** | *Psychological First Aid: Guide for Field Workers* | World Health Organization (WHO), War Trauma Foundation (WTF), and World Vision International (WVI) | 2011 | 1st Edition (`ISBN 9789241548205`) | Pending exact page/section verification before SOP publication | https://www.who.int/publications/i/item/9789241548205 | 2026-12-13 (publication record URL checked; internal pages not yet verified) | Conceptual operational reference for proposed SOPs `MW-001`–`MW-005` |
+| `SRC-001` | **Verified primary PDF text & page numbers** | *Psychological First Aid: Guide for Field Workers* | World Health Organization (WHO), War Trauma Foundation (WTF), and World Vision International (WVI) | 2011 | 1st Edition (`ISBN 9789241548205`) | Ch. 1 Sec. 1.2–1.3 (pp. 3–4); Ch. 2 Sec. 2.1 & 2.3 (pp. 8, 11); Ch. 3 Sec. 3.1–3.5 (pp. 14–16, 18–36); Ch. 4 Sec. 4.1–4.3 (pp. 37–40) | https://www.who.int/publications/i/item/9789241548205 (WHO IRIS repository item: https://iris.who.int/handle/10665/44615) | 2026-12-14 (verified directly from official WHO IRIS `9789241548205_eng.pdf`, 64 PDF pages) | Knowledge base SOPs `MW-001` through `MW-008` (non-clinical operational support concepts) |
 
-> **Scope Note:** `SRC-001` is a general field guidance resource, not a complete organizational crisis-response policy, universal law, or substitute for qualified professional judgment. Exact page and section numbers must be verified before citing in any published SOP.
+> **Scope Note:** `SRC-001` is an international field guidance resource for non-clinical practical support (*Look, Listen, Link*). It is not a complete organizational crisis-response policy, clinical diagnostic protocol, statutory requirement, or substitute for qualified medical/emergency judgment.
 
 ## 2. Document Control Design References
 

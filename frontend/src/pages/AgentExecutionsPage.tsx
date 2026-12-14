@@ -19,14 +19,14 @@ const ORDERED_AGENTS: Array<{ name: AgentName; title: string; scope: string }> =
     scope: "Normalizes operational facts and detects missing intake details.",
   },
   {
-    name: "triage",
-    title: "Triage Agent",
-    scope: "Applies non-clinical operational coordination flags from rubric-v1.",
-  },
-  {
     name: "sop_retrieval",
     title: "SOP Retrieval Agent",
     scope: "Queries FAISS index for active published SOP citations only.",
+  },
+  {
+    name: "triage",
+    title: "Triage Agent",
+    scope: "Applies non-clinical operational coordination flags and generates Concern Assessment.",
   },
   {
     name: "response_planning",
@@ -69,7 +69,7 @@ export function AgentExecutionsPage() {
   };
 
   const runs = workflowsQuery.data?.workflow_runs ?? [];
-  const latestRun = runs[0];
+  const latestRun = runs.length > 0 ? runs[runs.length - 1] : undefined;
 
   return (
     <div className="space-y-6">

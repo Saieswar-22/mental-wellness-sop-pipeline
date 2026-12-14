@@ -163,6 +163,33 @@ export function IncidentNewPage() {
   }
   if (!values.support_requested?.trim()) missingOptionalHints.push("Support requested");
 
+  const safetyMismatchWarning: string | null = (() => {
+    const text = values.narrative_summary ?? "";
+    if (values.immediate_safety_concern_reported === "yes") {
+      if (
+        /\b(?:no|not|without|never)\s+(?:active\s+)?immediate\s+(?:escalation|safety|concern|risk|emergency)\b/i.test(
+          text
+        ) ||
+        /\bnon[- ]urgent\b/i.test(text)
+      ) {
+        return "Immediate Safety Concern is set to 'Yes', but the narrative states there is no immediate escalation/safety concern or describes a non-urgent inquiry. Clarify Step 2 before submitting to avoid contradiction holds.";
+      }
+      if (values.incident_category === "referral_request") {
+        return "Category is 'Referral Request' while Immediate Safety Concern is set to 'Yes'. Verify whether immediate escalation applies or switch Step 2 to 'No — Not Reported'.";
+      }
+    }
+    if (
+      values.immediate_safety_concern_reported === "no" &&
+      /\b(?:immediate emergency|immediate safety concern|called emergency services)\b/i.test(
+        text
+      ) &&
+      !/\b(?:no|not|without)\s+immediate\b/i.test(text)
+    ) {
+      return "Immediate Safety Concern is set to 'No', yet the narrative mentions immediate emergency phrasing. Clarify Step 2 before submitting.";
+    }
+    return null;
+  })();
+
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
@@ -389,7 +416,7 @@ export function IncidentNewPage() {
                     className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                   >
                     <option value="unknown">Unknown / Not Specified</option>
-                    <option value="yes">Yes — Immediate Concern Reported</option>
+                    <option value="yes">Yes — Immediate Escalation Concern Reported</option>
                     <option value="no">No — Not Reported</option>
                   </select>
                 </div>
@@ -465,6 +492,15 @@ export function IncidentNewPage() {
                 </dl>
               </div>
 
+              {safetyMismatchWarning && (
+                <AlertBanner
+                  variant="warning"
+                  title="Potential Safety Flag &amp; Narrative/Category Mismatch"
+                >
+                  {safetyMismatchWarning}
+                </AlertBanner>
+              )}
+
               {missingOptionalHints.length > 0 && (
                 <AlertBanner variant="warning" title="Explicit Missing Context Fields">
                   The following optional context fields were left blank and will remain
@@ -500,8 +536,9 @@ export function IncidentNewPage() {
             <div className="space-y-4">
               <AlertBanner variant="info" title="Ready for 5-Agent Procedural Pipeline">
                 Submitting will persist this incident (if not already saved), run the
-                Intake, Triage, SOP Retrieval, Response Planning, and Audit agents, and
-                route any generated proposal to the mandatory Human Review gate.
+                Intake, SOP Retrieval, Triage (Concern Assessment), Response Planning,
+                and Audit agents, and route any generated proposal to the mandatory Human
+                Review gate.
               </AlertBanner>
 
               <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">

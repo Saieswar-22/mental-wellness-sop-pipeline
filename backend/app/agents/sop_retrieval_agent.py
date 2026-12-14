@@ -44,7 +44,7 @@ class SuppliedPublishedSOPRetriever:
 
         query_terms = {
             token.strip(".,:;!?()[]{}\"'").lower()
-            for token in f"{query} {incident_category}".split()
+            for token in f"{query} {incident_category}".replace("_", " ").split()
             if len(token.strip(".,:;!?()[]{}\"'")) >= 3
         }
 
@@ -96,7 +96,10 @@ class SOPRetrievalAgent(BaseAgent[SOPRetrievalAgentInput, SOPRetrievalAgentOutpu
         context = {
             "incident_category": agent_input.incident_category,
             "flag_codes": [f.code for f in agent_input.operational_flags],
-            "supplied_passages": [p.model_dump(mode="json") for p in passages],
+            "supplied_passages": [
+                p.model_copy(update={"content": p.content[:220]}).model_dump(mode="json")
+                for p in passages
+            ],
             "scenario": "no_sop_match" if no_match else (agent_input.scenario_hint or ""),
         }
         output, _ = self._invoke_provider(

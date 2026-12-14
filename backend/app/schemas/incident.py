@@ -8,7 +8,12 @@ from uuid import UUID
 
 from pydantic import Field
 
-from app.schemas.agents import OperationalFlag, ProceduralStep
+from app.schemas.agents import (
+    ConcernAssessment,
+    ConcernUrgencyLevel,
+    OperationalFlag,
+    ProceduralStep,
+)
 from app.schemas.common import BaseSchema, ProviderMode, SourceReference
 from app.schemas.workflow import IncidentStatus
 
@@ -69,6 +74,8 @@ class IncidentSummary(BaseSchema):
     status: IncidentStatus
     created_by_id: UUID
     is_synthetic: bool
+    urgency_level: Optional[ConcernUrgencyLevel] = None
+    escalation_required: Optional[bool] = None
     created_at: datetime
     updated_at: datetime
 
@@ -115,6 +122,7 @@ class ProposedResponseDetail(BaseSchema):
     uncertainty_notes: list[str] = Field(default_factory=list)
     source_references: list[SourceReference] = Field(default_factory=list)
     audit_summary: dict[str, Any] = Field(default_factory=dict)
+    concern_assessment: Optional[ConcernAssessment] = None
     provider: ProviderMode
     model: str
     is_simulated: bool

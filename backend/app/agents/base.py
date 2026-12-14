@@ -45,7 +45,7 @@ class BaseAgent(ABC, Generic[InputT, OutputT]):
         task_type: str,
         context: dict[str, Any],
         temperature: float = 0.0,
-        max_tokens: int = 1200,
+        max_tokens: int = 700,
     ) -> tuple[OutputT, LLMResponse]:
         """Call the configured LLMProvider and stamp truthful provider metadata."""
         request = LLMRequest(

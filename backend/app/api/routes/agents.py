@@ -41,7 +41,7 @@ def run_synthetic_pipeline(
         )
 
     try:
-        provider = get_llm_provider(settings)
+        provider = get_llm_provider(settings, db=db)
     except ProviderConfigurationError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

@@ -1,0 +1,24 @@
+{
+  "scenario_id": "SYNTH-SCENARIO-06",
+  "name": "Routine Support Request with Sufficient Information (Level 3)",
+  "is_synthetic": true,
+  "incident_payload": {
+    "title": "Synthetic Routine Peer Support Resource Request",
+    "incident_category": "referral_request",
+    "reported_at_text": "2026-12-14 09:30 local",
+    "location_context": "Wellness Information Desk (Synthetic)",
+    "reporter_role": "Program Coordinator",
+    "synthetic_subject_alias": "SYNTH-606",
+    "narrative_summary": "Synthetic participant asked for information about general study-stress workshops and community peer-group schedules, and confirmed availability for a standard weekday follow-up.",
+    "immediate_safety_concern_reported": false,
+    "support_requested": "Share published community workshop referral options and schedule routine check-in",
+    "additional_context": "Standard coordination check-in requested.",
+    "is_synthetic": true
+  },
+  "expected_assessment": {
+    "urgency_level": "level_3_routine_support_coordination",
+    "escalation_required": false,
+    "requires_human_review": true,
+    "notes": "Level 3 means routine human support coordination is recommended, never that no human support is needed."
+  }
+}

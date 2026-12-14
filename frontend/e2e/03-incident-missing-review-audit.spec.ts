@@ -57,6 +57,10 @@ test.describe("Phase 8 — Incident Lifecycle, Missing Info Recovery, Human Revi
     // Submit incident for 5-agent processing
     await page.getByRole("button", { name: /^Submit Incident$/i }).click();
     await expect(page.getByText(/Awaiting Human Review/i).first()).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: /AI Concern Assessment/i })
+    ).toBeVisible();
+    await expect(page.getByText(/LEVEL 2 — PROMPT HUMAN FOLLOW-UP/i)).toBeVisible();
 
     // Inspect all 7 tabs including 5 agents and real RAG citations from MW-001 v1.0
     await page.getByRole("tab", { name: /AI Processing/i }).click();
@@ -111,6 +115,9 @@ test.describe("Phase 8 — Incident Lifecycle, Missing Info Recovery, Human Revi
     await loginViaUI(page, USERS.reviewer.email);
     await page.getByRole("link", { name: /^Human Review$/i }).click();
     await page.getByRole("button", { name: new RegExp(incidentRef) }).click();
+    await expect(
+      page.getByRole("region", { name: /AI Concern Assessment/i })
+    ).toBeVisible();
     await expect(
       page.getByText(/MW-001 — Campus Distress Coordination Protocol/i).first()
     ).toBeVisible();

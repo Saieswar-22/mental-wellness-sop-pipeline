@@ -34,6 +34,7 @@ class TriageAgentInput(BaseSchema):
 
     incident: IncidentCreate
     intake_output: IntakeAgentOutput
+    retrieved_passages: list[RetrievedPassage] = Field(default_factory=list)
     rubric_version: str = "rubric-v1"
     scenario_hint: Optional[str] = None
 

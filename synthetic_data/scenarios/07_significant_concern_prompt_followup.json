@@ -1,0 +1,24 @@
+{
+  "scenario_id": "SYNTH-SCENARIO-07",
+  "name": "Significant Operational Concern Indicators Requiring Prompt Human Follow-Up (Level 2)",
+  "is_synthetic": true,
+  "incident_payload": {
+    "title": "Synthetic Significant Distress & Functioning Disruption Check-In",
+    "incident_category": "distress_report",
+    "reported_at_text": "2026-12-14 10:15 local",
+    "location_context": "Academic Support Wing (Synthetic)",
+    "reporter_role": "Academic Advisor",
+    "synthetic_subject_alias": "SYNTH-607",
+    "narrative_summary": "Synthetic participant reported feeling overwhelmed this week, missed classes for three consecutive days, and experienced disrupted daily functioning. Reporter indicated outreach is needed today.",
+    "immediate_safety_concern_reported": false,
+    "support_requested": "Prompt same-day human advisor follow-up and MW-004 support coordination",
+    "additional_context": "No active follow-up arrangement is currently scheduled.",
+    "is_synthetic": true
+  },
+  "expected_assessment": {
+    "urgency_level": "level_2_prompt_human_follow_up",
+    "escalation_required": false,
+    "requires_human_review": true,
+    "notes": "Significant non-clinical indicators (distress_report category, missed classes / daily functioning impact, same-day outreach request) map to Level 2."
+  }
+}

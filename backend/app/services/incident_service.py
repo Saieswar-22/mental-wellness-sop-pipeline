@@ -20,7 +20,7 @@ from app.orchestration.orchestrator import HumanReviewGateError, PipelineOrchest
 from app.providers.base import LLMProvider
 from app.providers.factory import get_llm_provider
 from app.rag.retrieval import FAISSSOPRetriever
-from app.schemas.agents import OperationalFlag, ProceduralStep
+from app.schemas.agents import ConcernAssessment, OperationalFlag, ProceduralStep
 from app.schemas.common import ProviderMode, ReviewDecision, SourceReference
 from app.schemas.incident import (
     ActivityTimelineEntry,
@@ -100,8 +100,26 @@ def ensure_incident_write_access(incident: Incident, actor: User) -> None:
     )
 
 
+def _extract_summary_triage(
+    incident: Incident,
+) -> tuple[Optional[str], Optional[bool]]:
+    if not incident.proposed_responses:
+        return None, None
+    latest = sorted(incident.proposed_responses, key=lambda p: p.version_number)[-1]
+    ca = latest.concern_assessment_json
+    if not isinstance(ca, dict):
+        return None, None
+    level = ca.get("urgency_level")
+    esc = ca.get("escalation_required")
+    return (
+        str(level) if level is not None else None,
+        bool(esc) if esc is not None else None,
+    )
+
+
 def to_incident_summary(incident: Incident) -> IncidentSummary:
     """Map an Incident ORM row to IncidentSummary."""
+    urgency_level, escalation_required = _extract_summary_triage(incident)
     return IncidentSummary(
         id=incident.id,
         reference_code=incident.reference_code,
@@ -110,6 +128,8 @@ def to_incident_summary(incident: Incident) -> IncidentSummary:
         status=IncidentStatus(incident.status),
         created_by_id=incident.created_by_id,
         is_synthetic=incident.is_synthetic,
+        urgency_level=urgency_level,  # type: ignore[arg-type]
+        escalation_required=escalation_required,
         created_at=incident.created_at,
         updated_at=incident.updated_at,
     )
@@ -117,6 +137,7 @@ def to_incident_summary(incident: Incident) -> IncidentSummary:
 
 def to_incident_detail(incident: Incident) -> IncidentDetail:
     """Map an Incident ORM row to IncidentDetail."""
+    urgency_level, escalation_required = _extract_summary_triage(incident)
     return IncidentDetail(
         id=incident.id,
         reference_code=incident.reference_code,
@@ -125,6 +146,8 @@ def to_incident_detail(incident: Incident) -> IncidentDetail:
         status=IncidentStatus(incident.status),
         created_by_id=incident.created_by_id,
         is_synthetic=incident.is_synthetic,
+        urgency_level=urgency_level,  # type: ignore[arg-type]
+        escalation_required=escalation_required,
         created_at=incident.created_at,
         updated_at=incident.updated_at,
         reported_at_text=incident.reported_at_text,
@@ -166,6 +189,11 @@ def to_proposal_detail(proposal: ProposedResponse) -> ProposedResponseDetail:
             SourceReference.model_validate(r) for r in proposal.source_references_json
         ],
         audit_summary=dict(proposal.audit_summary_json),
+        concern_assessment=(
+            ConcernAssessment.model_validate(proposal.concern_assessment_json)
+            if proposal.concern_assessment_json
+            else None
+        ),
         provider=ProviderMode(proposal.provider),
         model=proposal.model,
         is_simulated=proposal.is_simulated,
@@ -227,7 +255,7 @@ def list_incidents(
     offset: int = 0,
 ) -> list[Incident]:
     """List incidents filtered by role scope and optional status."""
-    stmt = select(Incident)
+    stmt = select(Incident).options(selectinload(Incident.proposed_responses))
     if RoleName(actor.role) == RoleName.INCIDENT_OPERATOR:
         stmt = stmt.where(Incident.created_by_id == actor.id)
     if status_filter is not None:
@@ -327,7 +355,7 @@ def submit_and_process_incident(
         db.commit()
 
     cfg = settings or get_settings()
-    resolved_provider = provider or get_llm_provider(cfg)
+    resolved_provider = provider or get_llm_provider(cfg, db=db)
     trace_id = f"trace-{uuid4().hex[:16]}"
     resolved_retriever = sop_retriever or FAISSSOPRetriever(
         db=db, settings=cfg, trace_id=trace_id
@@ -379,6 +407,11 @@ def submit_and_process_incident(
         planning = run_result.response_planning_output
         triage = run_result.triage_output
         audit = run_result.audit_output
+        concern_assessment_data = (
+            triage.concern_assessment.model_dump(mode="json")
+            if triage and triage.concern_assessment is not None
+            else None
+        )
         proposal_status = (
             "needs_information"
             if run_result.final_status == IncidentStatus.NEEDS_INFORMATION
@@ -410,6 +443,7 @@ def submit_and_process_incident(
                 ref.model_dump(mode="json") for ref in planning.source_references
             ],
             audit_summary_json=audit.model_dump(mode="json") if audit else {},
+            concern_assessment_json=concern_assessment_data,
             provider=run_result.provider.value,
             model=run_result.model,
             is_simulated=run_result.is_simulated,
@@ -420,6 +454,16 @@ def submit_and_process_incident(
 
         cited_versions = [
             f"{ref.sop_id}@{ref.version_number}" for ref in planning.source_references
+        ]
+        evidence_refs = [
+            {
+                "sop_id": ref.sop_id,
+                "version_number": ref.version_number,
+                "sop_version_id": str(ref.sop_version_id) if ref.sop_version_id else None,
+                "section_number": ref.section_number,
+                "chunk_id": ref.chunk_id,
+            }
+            for ref in planning.source_references
         ]
         record_audit_event(
             db,
@@ -436,6 +480,7 @@ def submit_and_process_incident(
                 "incident_id": str(incident.id),
                 "proposal_version": next_version,
                 "cited_sops": cited_versions,
+                "evidence_references": evidence_refs,
             },
             trace_id=run_result.trace_id,
             provider=run_result.provider,
@@ -486,6 +531,26 @@ def finalize_incident(
     incident.finalized_by_id = actor.id
     incident.finalized_at = now
 
+    evidence_refs = (
+        [
+            {
+                "sop_id": ref.get("sop_id"),
+                "version_number": ref.get("version_number"),
+                "sop_version_id": ref.get("sop_version_id"),
+                "section_number": ref.get("section_number"),
+                "chunk_id": ref.get("chunk_id"),
+            }
+            for ref in (latest_proposal.source_references_json or [])
+            if isinstance(ref, dict)
+        ]
+        if latest_proposal is not None
+        else []
+    )
+    cited_versions = [
+        f"{ref['sop_id']}@{ref['version_number']}"
+        for ref in evidence_refs
+        if ref.get("sop_id") and ref.get("version_number")
+    ]
     record_audit_event(
         db,
         actor_id=actor.id,
@@ -495,7 +560,15 @@ def finalize_incident(
         entity_id=str(incident.id),
         summary=f"Finalized incident {incident.reference_code} after Reviewer approval.",
         before_state={"status": current.value},
-        after_state={"status": IncidentStatus.FINALIZED.value},
+        after_state={
+            "status": IncidentStatus.FINALIZED.value,
+            "proposal_version": latest_proposal.version_number if latest_proposal else None,
+            "cited_sops": cited_versions,
+            "evidence_references": evidence_refs,
+        },
+        trace_id=latest_proposal.trace_id if latest_proposal else None,
+        provider=ProviderMode(latest_proposal.provider) if latest_proposal else None,
+        model=latest_proposal.model if latest_proposal else None,
         commit=False,
     )
     db.commit()

@@ -87,6 +87,10 @@ Reviewers can run the full web application offline using **`LLM_PROVIDER=mock`**
    ```powershell
    .\backend\.venv\Scripts\python.exe scripts/e2e_prepare.py
    ```
+   Optional — pre-load all 8 authoritative WHO *Psychological First Aid* (2011)-grounded SOPs (`MW-001`–`MW-008`) as published SOP versions and build the local FAISS index so retrieval works immediately without manual SOP uploads:
+   ```powershell
+   .\backend\.venv\Scripts\python.exe scripts/seed_knowledge_base.py
+   ```
 2. Start PostgreSQL-backed FastAPI pointing `DATABASE_URL` to `mental_wellness_sop_e2e` and start Vite (`http://127.0.0.1:5173`):
    ```powershell
    # Terminal 1 (Backend in Mock Mode)

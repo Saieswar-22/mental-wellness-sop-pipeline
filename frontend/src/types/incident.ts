@@ -6,6 +6,32 @@ import type {
   SourceReference,
 } from "./common";
 
+export type ConcernUrgencyLevel =
+  | "level_1_immediate_human_attention"
+  | "level_2_prompt_human_follow_up"
+  | "level_3_routine_support_coordination"
+  | "level_4_insufficient_information";
+
+export interface ConcernAssessment {
+  concern_category: string;
+  operational_indicators: string[];
+  incident_indicators?: string[];
+  deterministic_rule_triggers?: string[];
+  sop_derived_instructions?: string[];
+  unsupported_claims_flagged?: string[];
+  urgency_level: ConcernUrgencyLevel;
+  urgency_label: string;
+  information_gaps: string[];
+  contradictions: string[];
+  recommended_routing_action: string;
+  recommendation_rationale: string;
+  sop_citations: SourceReference[];
+  uncertainty_explanation: string;
+  requires_human_review: boolean;
+  escalation_required: boolean;
+  assessment_version: string;
+}
+
 export interface OperationalFlag {
   code: string;
   label: string;
@@ -56,6 +82,8 @@ export interface IncidentSummary {
   status: IncidentStatus;
   created_by_id: string;
   is_synthetic: boolean;
+  urgency_level?: ConcernUrgencyLevel | null;
+  escalation_required?: boolean | null;
   created_at: string;
   updated_at: string;
 }
@@ -91,6 +119,7 @@ export interface ProposedResponseDetail {
   uncertainty_notes: string[];
   source_references: SourceReference[];
   audit_summary: Record<string, unknown>;
+  concern_assessment?: ConcernAssessment | null;
   provider: ProviderMode;
   model: string;
   is_simulated: boolean;

@@ -145,6 +145,52 @@ export const MOCK_PROPOSED_RESPONSE = {
     },
   ],
   audit_summary: { passed: true },
+  concern_assessment: {
+    concern_category: "distress_report",
+    operational_indicators: [
+      "Reported category: distress_report",
+      "Explicit support request: Connect with duty coordinator",
+    ],
+    incident_indicators: [
+      "Reported category: distress_report",
+      "Explicit support request: Connect with duty coordinator",
+    ],
+    deterministic_rule_triggers: [
+      "OP-CAT-01 — Elevated operational category coordination (incident_category=distress_report)",
+    ],
+    sop_derived_instructions: [
+      "[MW-001 v1.0 | Sec. 7 (Procedure / Workflow) | chunk chunk-mw-001-7]: Notify the duty coordinator and document contact attempt.",
+    ],
+    unsupported_claims_flagged: [],
+    urgency_level: "level_2_prompt_human_follow_up" as const,
+    urgency_label: "LEVEL 2 — PROMPT HUMAN FOLLOW-UP",
+    information_gaps: ["Preferred follow-up window not specified"],
+    contradictions: [],
+    recommended_routing_action:
+      "Route to authorized human personnel for prompt follow-up outreach.",
+    recommendation_rationale:
+      "Supplied operational indicators reflect elevated support need without immediate emergency contradiction.",
+    sop_citations: [
+      {
+        sop_id: "MW-001",
+        sop_title: "Campus Distress Coordination SOP",
+        sop_version_id: "ver-uuid-1",
+        version_number: "1.0",
+        section_number: "7",
+        section_title: "Procedure / Workflow",
+        page_number: 3,
+        chunk_id: "chunk-mw-001-7",
+        excerpt: "Notify the duty coordinator and document contact attempt.",
+        relevance_score: 0.912,
+        indexed_at: "2026-12-10T09:00:00Z",
+      },
+    ],
+    uncertainty_explanation:
+      "[SIMULATED MOCK OUTPUT] Provisional operational routing only; mandatory human verification required.",
+    requires_human_review: true as const,
+    escalation_required: false,
+    assessment_version: "concern-assessment-v1",
+  },
   provider: "mock" as const,
   model: "deterministic-mock-v1",
   is_simulated: true,
@@ -298,7 +344,8 @@ export type FetchRouter = (url: string, init?: RequestInit) => Response | Promis
 export function renderWithSession(
   initialPath: string,
   role: RoleName | null,
-  handler: FetchRouter
+  handler: FetchRouter,
+  options?: { passThroughProviderStatus?: boolean }
 ) {
   if (role) {
     setStoredToken(`fake-jwt-${role}`);
@@ -311,7 +358,7 @@ export function renderWithSession(
       if (role && url.endsWith("/api/auth/me")) {
         return jsonResponse(makeMePayload(role));
       }
-      if (url.endsWith("/api/settings/provider-status")) {
+      if (!options?.passThroughProviderStatus && url.endsWith("/api/settings/provider-status")) {
         return jsonResponse(MOCK_PROVIDER_STATUS);
       }
       return handler(url, init);

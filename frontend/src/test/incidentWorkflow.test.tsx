@@ -65,6 +65,7 @@ describe("Incident Wizard, 7-Tab Detail View, and Agent Executions", () => {
     ).toBeInTheDocument();
 
     // Fill valid Step 1 data
+    await user.selectOptions(screen.getByLabelText(/Category \*/i), "referral_request");
     await user.type(
       screen.getByLabelText(/Incident Title/i),
       "Synthetic distress report at campus hall"
@@ -75,15 +76,22 @@ describe("Incident Wizard, 7-Tab Detail View, and Agent Executions", () => {
     );
     await user.type(
       screen.getByLabelText(/Operational Narrative Summary/i),
-      "Resident requested non-clinical coordination support."
+      "Routine support inquiry. No immediate escalation indicator was reported."
     );
     await user.click(screen.getByRole("button", { name: /^Next$/i }));
 
-    // Step 2 -> Step 3
+    // Step 2: selecting 'yes' triggers Step 3 mismatch warning against non-escalation narrative
     expect(await screen.findByText(/Step 2: Additional Context/i)).toBeInTheDocument();
+    await user.selectOptions(
+      screen.getByLabelText(/Immediate Safety Concern Reported/i),
+      "yes"
+    );
     await user.click(screen.getByRole("button", { name: /^Next$/i }));
 
-    // Step 3 shows explicit missing field note & Save Draft
+    // Step 3 shows mismatch warning + explicit missing field note & Save Draft
+    expect(
+      await screen.findByText(/Potential Safety Flag & Narrative\/Category Mismatch/i)
+    ).toBeInTheDocument();
     expect(await screen.findByText(/Explicit Missing Context Fields/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^Save Draft$/i }));
     await waitFor(() => expect(createdCount).toBe(1));
@@ -134,6 +142,18 @@ describe("Incident Wizard, 7-Tab Detail View, and Agent Executions", () => {
     expect(
       await screen.findByText(/Operational Incident Overview/i)
     ).toBeInTheDocument();
+
+    // Tab 1 Overview includes AI Concern Assessment section & Human Verification distinction
+    expect(
+      await screen.findByRole("region", { name: /AI Concern Assessment/i })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/LEVEL 2 — PROMPT HUMAN FOLLOW-UP/i)).toBeInTheDocument();
+    expect(screen.getByText(/Provisional AI Recommendation/i)).toBeInTheDocument();
+    expect(screen.getByText(/Incident-Derived Indicators/i)).toBeInTheDocument();
+    expect(screen.getByText(/Deterministic Policy Rules Applied/i)).toBeInTheDocument();
+    expect(screen.getByText(/SOP-Derived Operational Instructions/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/chunk-mw-001-7/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Human Verification Status/i)).toBeInTheDocument();
 
     // Tab 2: AI Processing
     await user.click(screen.getByRole("tab", { name: /AI Processing/i }));
@@ -193,5 +213,78 @@ describe("Incident Wizard, 7-Tab Detail View, and Agent Executions", () => {
     expect(screen.getByText(/Response Planning Agent/i)).toBeInTheDocument();
     expect(screen.getByText(/Audit Agent/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Simulated Mock Output/i).length).toBeGreaterThan(0);
+  });
+
+  it("displays the latest workflow run and proposal version instead of stale first entries", async () => {
+    const staleProposal = {
+      ...MOCK_WORKFLOWS_RESPONSE.proposed_responses[0],
+      id: "prop-stale-v1",
+      version_number: 1,
+      status: "needs_information",
+      concern_assessment: {
+        ...MOCK_WORKFLOWS_RESPONSE.proposed_responses[0].concern_assessment!,
+        urgency_level: "level_4_insufficient_information" as const,
+        urgency_label: "LEVEL 4 — INSUFFICIENT INFORMATION",
+      },
+    };
+    const latestProposal = {
+      ...MOCK_WORKFLOWS_RESPONSE.proposed_responses[0],
+      id: "prop-latest-v2",
+      version_number: 2,
+      provider: "groq" as const,
+      model: "openai/gpt-oss-20b",
+      is_simulated: false,
+      concern_assessment: {
+        ...MOCK_WORKFLOWS_RESPONSE.proposed_responses[0].concern_assessment!,
+        urgency_level: "level_1_immediate_human_attention" as const,
+        urgency_label: "LEVEL 1 — IMMEDIATE HUMAN ATTENTION",
+        escalation_required: true,
+      },
+    };
+    const latestRun = {
+      ...MOCK_WORKFLOWS_RESPONSE.workflow_runs[0],
+      workflow_run_id: "run-latest-2",
+      trace_id: "trace-latest-2",
+      provider: "groq" as const,
+      model: "openai/gpt-oss-20b",
+      is_simulated: false,
+      executions: MOCK_WORKFLOWS_RESPONSE.workflow_runs[0].executions.map((ex) => ({
+        ...ex,
+        id: `${ex.id}-v2`,
+        provider: "groq" as const,
+        model: "openai/gpt-oss-20b",
+        is_simulated: false,
+      })),
+    };
+
+    renderWithSession(
+      `/incidents/${MOCK_INCIDENT_DETAIL.reference_code}`,
+      "incident_operator",
+      (url) => {
+        if (url.endsWith(`/api/incidents/${MOCK_INCIDENT_DETAIL.reference_code}`)) {
+          return jsonResponse(MOCK_INCIDENT_DETAIL);
+        }
+        if (url.endsWith("/workflows")) {
+          return jsonResponse({
+            ...MOCK_WORKFLOWS_RESPONSE,
+            workflow_runs: [MOCK_WORKFLOWS_RESPONSE.workflow_runs[0], latestRun],
+            proposed_responses: [staleProposal, latestProposal],
+          });
+        }
+        if (url.endsWith("/timeline")) {
+          return jsonResponse([]);
+        }
+        if (url.endsWith("/history")) {
+          return jsonResponse([]);
+        }
+        return jsonResponse({});
+      }
+    );
+
+    expect(
+      await screen.findByText(/LEVEL 1 — IMMEDIATE HUMAN ATTENTION/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/LEVEL 4 — INSUFFICIENT INFORMATION/i)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/openai\/gpt-oss-20b/i).length).toBeGreaterThan(0);
   });
 });

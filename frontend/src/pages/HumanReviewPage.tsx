@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, RotateCcw, XCircle } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { listReviewQueue, submitReviewDecision } from "../api/reviews";
+import { ConcernAssessmentCard } from "../components/incidents/ConcernAssessmentCard";
 import { AlertBanner } from "../components/ui/AlertBanner";
 import { Card } from "../components/ui/Card";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
@@ -60,6 +61,11 @@ export function HumanReviewPage() {
       setSelectedRef(items[0].incident.reference_code);
     }
   }, [queueQuery.data, selectedRef]);
+
+  useEffect(() => {
+    form.reset({ decision: "approve", rationale: "", review_notes: "" });
+    setPendingSubmitValues(null);
+  }, [selectedRef, form]);
 
   const decisionMutation = useMutation({
     mutationFn: (payload: ReviewDecisionFormValues) =>
@@ -162,6 +168,19 @@ export function HumanReviewPage() {
                       <p className="mt-1 line-clamp-2 font-medium">
                         {item.incident.title}
                       </p>
+                      {(item.proposed_response.concern_assessment?.urgency_level ===
+                        "level_1_immediate_human_attention" ||
+                        item.proposed_response.concern_assessment?.escalation_required) && (
+                        <span
+                          className={`mt-1.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                            isSelected
+                              ? "bg-rose-500 text-white"
+                              : "bg-rose-100 text-rose-800"
+                          }`}
+                        >
+                          LEVEL 1 — Immediate Attention
+                        </span>
+                      )}
                     </button>
                   </li>
                 );
@@ -172,6 +191,16 @@ export function HumanReviewPage() {
           {/* Right review workspace */}
           {activeItem && (
             <div className="space-y-5 lg:col-span-2">
+              {activeItem.proposed_response.concern_assessment && (
+                <ConcernAssessmentCard
+                  assessment={activeItem.proposed_response.concern_assessment}
+                  incidentStatus={activeItem.incident.status}
+                  reviewHistory={activeItem.review_history}
+                  provider={activeItem.proposed_response.provider}
+                  model={activeItem.proposed_response.model}
+                  isSimulated={activeItem.proposed_response.is_simulated}
+                />
+              )}
               <Card
                 title={`${activeItem.incident.reference_code}: ${activeItem.incident.title}`}
                 subtitle={`Subject Alias: ${activeItem.incident.synthetic_subject_alias} · Proposal v${activeItem.proposed_response.version_number}`}
@@ -212,10 +241,28 @@ export function HumanReviewPage() {
                           key={step.step_number}
                           className="rounded-lg border border-slate-200 p-3 text-xs"
                         >
-                          <span className="font-semibold text-slate-900">
-                            Step {step.step_number} ({step.responsible_role}):{" "}
-                          </span>
-                          <span className="text-slate-700">{step.action}</span>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-slate-900">
+                              Step {step.step_number} ({step.responsible_role}):
+                            </span>
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                step.is_source_backed
+                                  ? "bg-emerald-50 text-emerald-800"
+                                  : "bg-amber-50 text-amber-800"
+                              }`}
+                            >
+                              {step.is_source_backed
+                                ? `Grounded (${step.citation_sop_ids.join(", ")})`
+                                : "Gap / Unsourced"}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-slate-700">{step.action}</p>
+                          {step.gap_note && (
+                            <p className="mt-1 text-[11px] text-amber-700">
+                              Gap note: {step.gap_note}
+                            </p>
+                          )}
                         </li>
                       ))}
                     </ol>
@@ -229,6 +276,21 @@ export function HumanReviewPage() {
                       references={activeItem.proposed_response.source_references}
                     />
                   </div>
+
+                  {(activeItem.proposed_response.concern_assessment?.contradictions.length ?? 0) > 0 && (
+                    <AlertBanner
+                      variant="error"
+                      title="Unresolved Conflicting Statements Preserved for Reviewer Verification"
+                    >
+                      <ul className="list-disc space-y-1 pl-4 text-xs">
+                        {activeItem.proposed_response.concern_assessment!.contradictions.map(
+                          (item, idx) => (
+                            <li key={idx}>{item}</li>
+                          )
+                        )}
+                      </ul>
+                    </AlertBanner>
+                  )}
 
                   {(activeItem.proposed_response.missing_information.length > 0 ||
                     activeItem.proposed_response.uncertainty_notes.length > 0) && (

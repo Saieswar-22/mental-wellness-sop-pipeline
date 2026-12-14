@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.permissions import RoleName
 from app.db.models.incident import HumanReview, Incident, ProposedResponse
 from app.db.models.user import User
-from app.schemas.common import ReviewDecision
+from app.schemas.common import ProviderMode, ReviewDecision
 from app.schemas.review import (
     HumanReviewCreate,
     HumanReviewResponse,
@@ -44,7 +44,7 @@ def to_review_response(review: HumanReview) -> HumanReviewResponse:
 
 
 def list_review_queue(db: Session) -> list[ReviewQueueItem]:
-    """List incidents currently awaiting human review along with latest proposals."""
+    """List incidents awaiting human review (prioritizing LEVEL 1 escalations first)."""
     stmt = (
         select(Incident)
         .where(Incident.status == IncidentStatus.AWAITING_HUMAN_REVIEW.value)
@@ -68,6 +68,19 @@ def list_review_queue(db: Session) -> list[ReviewQueueItem]:
                 review_history=[to_review_response(r) for r in inc.reviews],
             )
         )
+
+    def _queue_sort_key(item: ReviewQueueItem) -> tuple[int, str]:
+        ca = item.proposed_response.concern_assessment
+        is_urgent = bool(
+            ca is not None
+            and (
+                ca.urgency_level == "level_1_immediate_human_attention"
+                or ca.escalation_required
+            )
+        )
+        return (0 if is_urgent else 1, item.incident.updated_at.isoformat())
+
+    items.sort(key=_queue_sort_key)
     return items
 
 
@@ -150,6 +163,22 @@ def submit_review_decision(
     latest_proposal.status = proposal_status
     incident.status = target_status.value
 
+    evidence_refs = [
+        {
+            "sop_id": ref.get("sop_id"),
+            "version_number": ref.get("version_number"),
+            "sop_version_id": ref.get("sop_version_id"),
+            "section_number": ref.get("section_number"),
+            "chunk_id": ref.get("chunk_id"),
+        }
+        for ref in (latest_proposal.source_references_json or [])
+        if isinstance(ref, dict)
+    ]
+    cited_sops = [
+        f"{ref['sop_id']}@{ref['version_number']}"
+        for ref in evidence_refs
+        if ref.get("sop_id") and ref.get("version_number")
+    ]
     record_audit_event(
         db,
         actor_id=reviewer.id,
@@ -165,9 +194,14 @@ def submit_review_decision(
         after_state={
             "status": target_status.value,
             "proposal_status": proposal_status,
+            "proposal_version": latest_proposal.version_number,
             "rationale": review.rationale,
+            "cited_sops": cited_sops,
+            "evidence_references": evidence_refs,
         },
         trace_id=latest_proposal.trace_id,
+        provider=ProviderMode(latest_proposal.provider),
+        model=latest_proposal.model,
         commit=False,
     )
     db.commit()

@@ -82,8 +82,8 @@ class FAISSSOPRetriever:
         if query_vecs.shape[0] == 0:
             return [], manifest.index_version
 
-        # Over-fetch slightly so metadata/threshold filtering still yields up to `limit`.
-        candidate_k = max(limit * 3, limit)
+        # Over-fetch so metadata/threshold filtering + procedural section weighting yields top `limit`.
+        candidate_k = max(limit * 4, 24)
         raw_matches, _ = self.store.search(query_vecs[0], top_k=candidate_k)
         if not raw_matches:
             return [], manifest.index_version
@@ -112,13 +112,31 @@ class FAISSSOPRetriever:
         rows = self.db.execute(stmt).all()
         row_by_chunk_id = {chunk.chunk_id: (chunk, ver, sop) for chunk, ver, sop in rows}
 
-        passages: list[RetrievedPassage] = []
+        # Boost actionable procedural & escalation sections (7 & 8) above administrative boilerplate
+        # sections without mutating the reported similarity score or bypassing similarity_threshold.
+        section_boost_map = {
+            "7": 0.12,
+            "8": 0.12,
+            "5": 0.05,
+            "10": 0.05,
+            "1": -0.05,
+            "13": -0.05,
+            "14": -0.05,
+        }
+        ranked: list[tuple[float, float, SOPChunk, SOPVersion, SOP]] = []
         for chunk_id, score in above_threshold:
             matched = row_by_chunk_id.get(chunk_id)
             if matched is None:
                 continue
             chunk, ver, sop = matched
             clamped_score = round(max(0.0, min(1.0, float(score))), 4)
+            boost = section_boost_map.get(str(chunk.section_number).strip(), 0.0)
+            ranked.append((clamped_score + boost, clamped_score, chunk, ver, sop))
+
+        ranked.sort(key=lambda item: (item[0], item[1]), reverse=True)
+
+        passages: list[RetrievedPassage] = []
+        for _, clamped_score, chunk, ver, sop in ranked[:limit]:
             ref = SourceReference(
                 sop_id=sop.sop_code,
                 sop_title=sop.title,

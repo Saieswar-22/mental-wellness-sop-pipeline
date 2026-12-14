@@ -9,6 +9,7 @@ from app.core.config import Settings, get_settings
 from app.db.session import check_database_health, get_db
 from app.schemas.common import ProviderMode
 from app.schemas.health import DatabaseHealth, HealthResponse
+from app.services.setting_service import resolve_active_provider_mode
 
 router = APIRouter(tags=["health"])
 
@@ -20,10 +21,15 @@ def health_check(
 ) -> HealthResponse:
     """Report application readiness and database connectivity independently."""
     db_ok, db_error = check_database_health(db)
+    active_provider = (
+        resolve_active_provider_mode(db, settings)
+        if db_ok
+        else ProviderMode(settings.llm_provider)
+    )
     return HealthResponse(
         application_status="ok",
         environment=settings.app_env,
-        llm_provider=ProviderMode(settings.llm_provider),
+        llm_provider=active_provider,
         jurisdiction=settings.jurisdiction,
         organization_type=settings.organization_type,
         database=DatabaseHealth(

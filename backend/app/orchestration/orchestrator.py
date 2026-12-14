@@ -12,6 +12,10 @@ from app.agents.audit_agent import AuditAgent
 from app.agents.base import AgentExecutionError
 from app.agents.intake_agent import IntakeAgent
 from app.agents.response_planning_agent import ResponsePlanningAgent
+from app.agents.rubric import (
+    evaluate_deterministic_concern_assessment,
+    evaluate_operational_rubric,
+)
 from app.agents.sop_retrieval_agent import SOPRetrievalAgent, SOPRetriever
 from app.agents.triage_agent import TriageAgent
 from app.core.logging import get_logger
@@ -26,7 +30,9 @@ from app.providers.base import (
 from app.schemas.agents import (
     AgentOutputEnvelope,
     AuditAgentOutput,
+    ConcernAssessment,
     IntakeAgentOutput,
+    OperationalFlag,
     ResponsePlanningAgentOutput,
     RetrievedPassage,
     SOPRetrievalAgentOutput,
@@ -138,7 +144,7 @@ class PipelineOrchestrator:
         audit_out: Optional[AuditAgentOutput] = None
 
         try:
-            # 1. Intake
+            # 1. Intake: extract normalized facts, gaps, contradictions, and escalation indicators.
             intake_out = self._run_stage_with_retry(
                 workflow_run=workflow_run,
                 trace_id=resolved_trace,
@@ -150,36 +156,46 @@ class PipelineOrchestrator:
                 ),
             )
 
-            # 2. Triage (non-clinical rubric-v1)
-            triage_out = self._run_stage_with_retry(
-                workflow_run=workflow_run,
-                trace_id=resolved_trace,
-                agent_name=AgentName.TRIAGE,
-                step_order=2,
-                executions=executions,
-                fn=lambda: self.triage_agent.run(
-                    TriageAgentInput(
-                        incident=incident,
-                        intake_output=intake_out,
-                        scenario_hint=scenario_hint,
-                    )
-                ),
+            # 2. Deterministic operational rules + SOP Retrieval (Sentence Transformers + FAISS).
+            pre_flags, _ = evaluate_operational_rubric(incident, intake_out)
+            pre_assessment = evaluate_deterministic_concern_assessment(
+                incident, intake_out
             )
-
-            # 3. SOP Retrieval (published SOPs only)
-            retrieval_query = self._build_retrieval_query(incident, triage_out)
+            retrieval_query = self._build_retrieval_query(
+                incident,
+                operational_flags=pre_flags,
+                concern_assessment=pre_assessment,
+            )
             retrieval_out = self._run_stage_with_retry(
                 workflow_run=workflow_run,
                 trace_id=resolved_trace,
                 agent_name=AgentName.SOP_RETRIEVAL,
-                step_order=3,
+                step_order=2,
                 executions=executions,
                 fn=lambda: self.retrieval_agent.run(
                     SOPRetrievalAgentInput(
                         query=retrieval_query,
                         incident_category=incident.incident_category,
-                        operational_flags=triage_out.operational_flags,
+                        operational_flags=pre_flags,
                         available_passages=list(available_passages or []),
+                        scenario_hint=scenario_hint,
+                    )
+                ),
+            )
+
+            # 3. Triage & Concern Assessment: send narrative + indicators + retrieved SOPs to LLM,
+            #    then validate schema, enforce escalation rules, and verify SOP citations.
+            triage_out = self._run_stage_with_retry(
+                workflow_run=workflow_run,
+                trace_id=resolved_trace,
+                agent_name=AgentName.TRIAGE,
+                step_order=3,
+                executions=executions,
+                fn=lambda: self.triage_agent.run(
+                    TriageAgentInput(
+                        incident=incident,
+                        intake_output=intake_out,
+                        retrieved_passages=list(retrieval_out.passages),
                         scenario_hint=scenario_hint,
                     )
                 ),
@@ -203,10 +219,17 @@ class PipelineOrchestrator:
                 ),
             )
 
+            # Ensure LEVEL 1 immediate human attention is never blocked by needs_information pause.
+            is_level_1_escalation = bool(
+                triage_out.concern_assessment is not None
+                and triage_out.concern_assessment.urgency_level
+                == "level_1_immediate_human_attention"
+            )
             target_status = (
                 IncidentStatus.NEEDS_INFORMATION
                 if pause_on_needs_info
                 and intake_out.status == AgentExecutionStatus.NEEDS_INPUT
+                and not is_level_1_escalation
                 else IncidentStatus.AWAITING_HUMAN_REVIEW
             )
             self.assert_human_review_gate(target_status, human_review_approved=False)
@@ -403,11 +426,42 @@ class PipelineOrchestrator:
 
     @staticmethod
     def _build_retrieval_query(
-        incident: IncidentCreate, triage_output: TriageAgentOutput
+        incident: IncidentCreate,
+        triage_output: Optional[TriageAgentOutput] = None,
+        *,
+        operational_flags: Optional[list[OperationalFlag]] = None,
+        concern_assessment: Optional[ConcernAssessment] = None,
     ) -> str:
-        flag_labels = " ".join(flag.label for flag in triage_output.operational_flags)
+        flags = (
+            operational_flags
+            if operational_flags is not None
+            else (triage_output.operational_flags if triage_output is not None else [])
+        )
+        assessment = concern_assessment or (
+            triage_output.concern_assessment if triage_output is not None else None
+        )
+        flag_labels = " ".join(flag.label for flag in flags)
         support = incident.support_requested or ""
-        return f"{incident.incident_category} {incident.title} {support} {flag_labels}".strip()
+        narrative = (incident.narrative_summary or "").strip()[:360]
+        extra = (incident.additional_context or "").strip()[:200]
+        assessment_cues = ""
+        if assessment is not None:
+            cue_parts = [assessment.urgency_label]
+            if assessment.information_gaps or assessment.contradictions:
+                cue_parts.append("missing information contradiction clarification exception handling")
+            if assessment.escalation_required:
+                cue_parts.append("immediate coordinator escalation crisis response")
+            assessment_cues = " ".join(cue_parts)
+        parts = [
+            incident.incident_category,
+            incident.title,
+            support,
+            narrative,
+            extra,
+            flag_labels,
+            assessment_cues,
+        ]
+        return " ".join(p for p in parts if p).strip()
 
     def _create_workflow_run(
         self,

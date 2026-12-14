@@ -1,0 +1,24 @@
+{
+  "scenario_id": "SYNTH-SCENARIO-09",
+  "name": "Existing Authorized Support & Scheduled Follow-Up Coordination (Level 3)",
+  "is_synthetic": true,
+  "incident_payload": {
+    "title": "Synthetic Continuity Check with Existing Support Team",
+    "incident_category": "follow_up_coordination",
+    "reported_at_text": "2026-12-14 12:00 local",
+    "location_context": "Off-Site Telehealth Coordination Desk (Synthetic)",
+    "reporter_role": "Care Liaison",
+    "synthetic_subject_alias": "SYNTH-609",
+    "narrative_summary": "Synthetic participant asked for a procedural update regarding documentation continuity while already seeing their assigned advisor.",
+    "immediate_safety_concern_reported": false,
+    "support_requested": "Confirm routine coordination notes for upcoming check-in",
+    "additional_context": "Authorized support coordinator already involved and follow-up scheduled for Thursday afternoon.",
+    "is_synthetic": true
+  },
+  "expected_assessment": {
+    "urgency_level": "level_3_routine_support_coordination",
+    "escalation_required": false,
+    "requires_human_review": true,
+    "notes": "Recognizes explicit existing support and scheduled follow-up indicators while preserving human review and ongoing support coordination."
+  }
+}

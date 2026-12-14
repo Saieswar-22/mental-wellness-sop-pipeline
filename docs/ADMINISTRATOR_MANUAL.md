@@ -9,10 +9,11 @@
 - Create new accounts (`POST /api/users`) by assigning `email`, `full_name`, temporary `password` (minimum 8 chars, max 72 UTF-8 bytes), and role (`administrator`, `incident_operator`, `reviewer`, `auditor`).
 - Update user role assignments or deactivate/reactivate accounts (`PATCH /api/users/{user_id}`). Deactivated accounts are immediately rejected on future API requests (`401`).
 
-### Provider Status & System Settings (`/settings`)
-- View non-secret provider metadata (`GET /api/settings/provider-status`): active mode (`mock` or `groq`), model name, simulation indicator, and boolean `groq_configured`. Secrets (`GROQ_API_KEY`, `JWT_SECRET_KEY`) are never displayed.
+### Provider Status, Runtime Switcher & System Settings (`/settings`)
+- View non-secret provider metadata (`GET /api/settings/provider-status`, readable by all signed-in roles) and inspect the top header indicator (`Mock` vs `Groq`). Secrets (`GROQ_API_KEY`, `JWT_SECRET_KEY`) are never displayed or stored in the database.
+- Switch active runtime provider (`PUT /api/settings/provider`) between **Mock (Offline Mode)** and **Groq (Real LLM Mode)** without restarting FastAPI (Administrator only). Switching to Groq validates `GROQ_API_KEY` before activating; invalid or missing keys return an explicit error and retain the current provider.
 - Monitor `/health` application status and PostgreSQL connectivity.
-- Upsert configurable governance settings (`PUT /api/settings/{key}`), including open decisions such as `jurisdiction` and `organization_type`.
+- Upsert configurable governance settings (`PUT /api/settings/{key}`), including open decisions such as `jurisdiction` and `organization_type`. Secret-like keys are rejected.
 
 ## 2. SOP Creation and the 14-Section Structure (`/sops`)
 
@@ -64,7 +65,7 @@ In **RAG Published-Only FAISS Index Administration** on `/sops` (or via `mw-sop 
 - **Verify Integrity (`GET /api/rag/verify`):** Confirms FAISS vector count matches `manifest.json` and PostgreSQL `sop_chunks` count and validates file SHA-256 hashes.
 - **Inspect Jobs & Errors:** Review recent `SOPIndexJob` runs (`GET /api/rag/jobs`) and failed jobs/versions (`GET /api/rag/errors`).
 
-## 7. Provider Configuration
+## 7. Provider Configuration & Runtime Persistence
 
-- **Mock Mode (Default):** Set `LLM_PROVIDER=mock` in backend environment. Operates offline with zero external API keys and marks all outputs `is_simulated=true`.
-- **Groq Mode (Optional):** Set `LLM_PROVIDER=groq`, `GROQ_API_KEY=<secret>`, and `GROQ_MODEL=llama-3.3-70b-versatile`. Never transmit real sensitive/personal information to external providers unless explicitly authorized by organizational governance.
+- **Mock Mode (Default):** Default when no provider is persisted in `system_settings` and `LLM_PROVIDER` is unset (`mock`). Operates offline with zero external API keys and marks all outputs `is_simulated=true`.
+- **Groq Mode (Optional):** Set `GROQ_API_KEY=<secret>` and optionally `GROQ_MODEL=openai/gpt-oss-20b` in untracked `backend/.env` or server environment, then select **Groq (Real LLM Mode)** on `/settings`. The non-secret choice (`llm_provider` = `'mock'` or `'groq'`) persists across restarts in PostgreSQL `system_settings`, applies only to new workflow executions (never mid-run), and never transmits real sensitive/personal information unless authorized by organizational governance.

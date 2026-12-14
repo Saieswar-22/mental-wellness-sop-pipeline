@@ -70,6 +70,7 @@ def test_settings(test_db_url: str, tmp_path: Path) -> Settings:
         jwt_secret_key="test-only-secret-key-at-least-32-chars",
         access_token_expire_minutes=30,
         llm_provider="mock",
+        groq_api_key=None,
         log_level="WARNING",
         local_storage_path=str(tmp_path / "storage"),
         faiss_index_path=str(tmp_path / "faiss_index"),

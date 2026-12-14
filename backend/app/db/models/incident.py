@@ -140,6 +140,9 @@ class ProposedResponse(Base):
         JSON, nullable=False
     )
     audit_summary_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    concern_assessment_json: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSON, nullable=True
+    )
     provider: Mapped[str] = mapped_column(String(30), nullable=False)
     model: Mapped[str] = mapped_column(String(100), nullable=False)
     is_simulated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

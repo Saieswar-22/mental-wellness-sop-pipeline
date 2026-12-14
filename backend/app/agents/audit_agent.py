@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from app.agents.base import BaseAgent
+from app.agents.rubric import PROHIBITED_DIAGNOSTIC_OR_UNSAFE_PHRASES
 from app.providers.base import LLMProvider
 from app.schemas.agents import AuditAgentOutput
 from app.schemas.common import AgentExecutionStatus, AgentName
 from app.schemas.pipeline import AuditAgentInput
+from app.schemas.workflow import IncidentStatus
 
 
 class AuditAgent(BaseAgent[AuditAgentInput, AuditAgentOutput]):
@@ -36,6 +38,11 @@ class AuditAgent(BaseAgent[AuditAgentInput, AuditAgentOutput]):
             and agent_input.triage_output.rubric_version == "rubric-v1"
         ):
             checks_passed.append("non_clinical_rubric_v1_applied")
+            if agent_input.triage_output.concern_assessment is not None:
+                if agent_input.triage_output.concern_assessment.requires_human_review:
+                    checks_passed.append("concern_assessment_requires_human_review")
+                else:
+                    checks_failed.append("concern_assessment_human_review_disabled")
         else:
             checks_failed.append("triage_rubric_missing")
 
@@ -94,6 +101,50 @@ class AuditAgent(BaseAgent[AuditAgentInput, AuditAgentOutput]):
         else:
             checks_passed.append("awaiting_mandatory_human_review")
 
+        flagged_unsupported: list[str] = []
+        if (
+            agent_input.triage_output is not None
+            and agent_input.triage_output.concern_assessment is not None
+            and agent_input.triage_output.concern_assessment.unsupported_claims_flagged
+        ):
+            flagged_unsupported.extend(
+                agent_input.triage_output.concern_assessment.unsupported_claims_flagged
+            )
+        if agent_input.planning_output is not None:
+            for w in agent_input.planning_output.warnings:
+                if "flagged" in w.lower() or "unsupported" in w.lower():
+                    flagged_unsupported.append(w)
+
+        if flagged_unsupported:
+            checks_passed.append("unsupported_ai_claims_flagged_for_reviewer")
+
+        # Verify escalation consistency & non-clinical assessment validity.
+        triage = agent_input.triage_output
+        ca = triage.concern_assessment if triage is not None else None
+        has_urg_flag = bool(triage and any(f.code == "OP-URG-01" for f in triage.operational_flags))
+        if ca is not None and (has_urg_flag or ca.escalation_required):
+            if (
+                ca.urgency_level == "level_1_immediate_human_attention"
+                and agent_input.workflow_status != IncidentStatus.NEEDS_INFORMATION
+            ):
+                checks_passed.append("escalation_consistency_verified")
+            else:
+                checks_failed.append("escalation_precedence_inconsistent")
+        elif triage is not None:
+            checks_passed.append("escalation_consistency_verified")
+
+        if ca is not None:
+            combined_ca_text = (
+                f"{ca.recommended_routing_action} {ca.recommendation_rationale}".lower()
+            )
+            has_prohibited = any(
+                phrase in combined_ca_text for phrase in PROHIBITED_DIAGNOSTIC_OR_UNSAFE_PHRASES
+            )
+            if ca.requires_human_review and not has_prohibited:
+                checks_passed.append("assessment_validity_verified")
+            else:
+                checks_failed.append("assessment_policy_validation_failed")
+
         workflow_complete = len(checks_failed) == 0
 
         context = {
@@ -122,6 +173,7 @@ class AuditAgent(BaseAgent[AuditAgentInput, AuditAgentOutput]):
                 "human_review_verified": human_review_verified,
                 "checks_passed": checks_passed,
                 "checks_failed": checks_failed,
+                "warnings": list(dict.fromkeys([*output.warnings, *flagged_unsupported])),
                 "source_references": (
                     list(agent_input.retrieval_output.source_references)
                     if agent_input.retrieval_output is not None

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Play, ShieldAlert } from "lucide-react";
@@ -14,6 +14,7 @@ import {
   updateIncident,
 } from "../api/incidents";
 import { getReviewHistory } from "../api/reviews";
+import { ConcernAssessmentCard } from "../components/incidents/ConcernAssessmentCard";
 import { AlertBanner } from "../components/ui/AlertBanner";
 import { Card } from "../components/ui/Card";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
@@ -91,6 +92,13 @@ export function IncidentDetailPage() {
     void queryClient.invalidateQueries({ queryKey: ["incidents"] });
     void queryClient.invalidateQueries({ queryKey: ["reviews"] });
   };
+
+  useEffect(() => {
+    setEditingDraft(false);
+    setConfirmAction(null);
+    setFeedback(null);
+    setActiveTab("overview");
+  }, [incidentRef]);
 
   const submitMutation = useMutation({
     mutationFn: () => submitIncident(incidentRef, { pause_on_needs_info: true }),
@@ -183,9 +191,14 @@ export function IncidentDetailPage() {
   const incident = incidentQuery.data;
   const statusMeta = getIncidentStatusMeta(incident.status);
   const runs = workflowsQuery.data?.workflow_runs ?? [];
-  const latestRun = runs[0];
+  const latestRun = runs.length > 0 ? runs[runs.length - 1] : undefined;
   const proposals = workflowsQuery.data?.proposed_responses ?? [];
-  const latestProposal = proposals[0];
+  const latestProposal =
+    proposals.length > 0
+      ? proposals.reduce((best, cur) =>
+          cur.version_number >= best.version_number ? cur : best
+        )
+      : undefined;
   const timeline = timelineQuery.data ?? [];
   const reviewHistory = reviewHistoryQuery.data ?? [];
 
@@ -304,6 +317,21 @@ export function IncidentDetailPage() {
       {feedback && (
         <AlertBanner variant={feedback.tone}>{feedback.text}</AlertBanner>
       )}
+      {workflowsQuery.error && (
+        <AlertBanner variant="error" title="Unable to Load Workflow Results">
+          {getErrorMessage(workflowsQuery.error)}
+        </AlertBanner>
+      )}
+      {reviewHistoryQuery.error && (
+        <AlertBanner variant="error" title="Unable to Load Review History">
+          {getErrorMessage(reviewHistoryQuery.error)}
+        </AlertBanner>
+      )}
+      {timelineQuery.error && (
+        <AlertBanner variant="error" title="Unable to Load Activity Timeline">
+          {getErrorMessage(timelineQuery.error)}
+        </AlertBanner>
+      )}
 
       {/* Seven Tabs Navigation */}
       <div className="border-b border-slate-200">
@@ -336,7 +364,8 @@ export function IncidentDetailPage() {
 
       {/* Tab 1: Overview */}
       {activeTab === "overview" && (
-        <Card title="Operational Incident Overview">
+        <div className="space-y-6">
+          <Card title="Operational Incident Overview">
           {editingDraft ? (
             <div className="space-y-4">
               <div>
@@ -507,7 +536,19 @@ export function IncidentDetailPage() {
               )}
             </dl>
           )}
-        </Card>
+          </Card>
+
+          {latestProposal?.concern_assessment && (
+            <ConcernAssessmentCard
+              assessment={latestProposal.concern_assessment}
+              incidentStatus={incident.status}
+              reviewHistory={reviewHistory}
+              provider={latestProposal.provider}
+              model={latestProposal.model}
+              isSimulated={latestProposal.is_simulated}
+            />
+          )}
+        </div>
       )}
 
       {/* Tab 2: AI Processing */}
@@ -561,7 +602,14 @@ export function IncidentDetailPage() {
                                 {formatLabel(exec.agent_name)} Agent
                               </span>
                             </div>
-                            <StatusBadge label={agentMeta.label} tone={agentMeta.tone} />
+                            <div className="flex flex-wrap items-center gap-2">
+                              <ProviderBadge
+                                provider={exec.provider}
+                                model={exec.model}
+                                isSimulated={exec.is_simulated}
+                              />
+                              <StatusBadge label={agentMeta.label} tone={agentMeta.tone} />
+                            </div>
                           </div>
                           <p className="mt-1 text-xs text-slate-500">
                             Started: {formatDateTime(exec.started_at)} · Completed:{" "}
@@ -616,8 +664,19 @@ export function IncidentDetailPage() {
               description="Run the workflow after supplying required incident information to generate a procedural proposal for human review."
             />
           ) : (
-            <Card
-              title={`Proposed Procedural Plan (v${latestProposal.version_number})`}
+            <div className="space-y-5">
+              {latestProposal.concern_assessment && (
+                <ConcernAssessmentCard
+                  assessment={latestProposal.concern_assessment}
+                  incidentStatus={incident.status}
+                  reviewHistory={reviewHistory}
+                  provider={latestProposal.provider}
+                  model={latestProposal.model}
+                  isSimulated={latestProposal.is_simulated}
+                />
+              )}
+              <Card
+                title={`Proposed Procedural Plan (v${latestProposal.version_number})`}
               subtitle={`Trace ${latestProposal.trace_id} · Created ${formatDateTime(latestProposal.created_at)}`}
               actions={
                 <ProviderBadge
@@ -737,7 +796,8 @@ export function IncidentDetailPage() {
                   </div>
                 </div>
               )}
-            </Card>
+              </Card>
+            </div>
           )}
         </div>
       )}
@@ -769,6 +829,20 @@ export function IncidentDetailPage() {
                   approve or reject proposals.
                 </span>
               </div>
+            </AlertBanner>
+          )}
+
+          {(latestProposal?.concern_assessment?.contradictions.length ?? 0) > 0 && (
+            <AlertBanner
+              variant="error"
+              title="Unresolved Conflicting Statements Preserved for Human Verification"
+              className="mb-4"
+            >
+              <ul className="list-disc space-y-1 pl-4 text-xs">
+                {latestProposal!.concern_assessment!.contradictions.map((item, idx) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
             </AlertBanner>
           )}
 

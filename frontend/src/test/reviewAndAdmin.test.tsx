@@ -46,8 +46,12 @@ describe("Human Review Workspace, SOP Administration, and Audit Trail", () => {
     });
 
     expect(
-      await screen.findByText(/MW-001 — Campus Distress Coordination SOP/i)
+      (await screen.findAllByText(/MW-001 — Campus Distress Coordination SOP/i)).length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getByRole("region", { name: /AI Concern Assessment/i })
     ).toBeInTheDocument();
+    expect(screen.getByText(/LEVEL 2 — PROMPT HUMAN FOLLOW-UP/i)).toBeInTheDocument();
 
     // Missing rationale triggers Zod validation error
     await user.click(screen.getByRole("button", { name: /Approve Proposal/i }));
@@ -170,5 +174,146 @@ describe("Human Review Workspace, SOP Administration, and Audit Trail", () => {
     expect(await screen.findByText(/review\.approve/i)).toBeInTheDocument();
     await user.type(screen.getByLabelText(/Filter by Action/i), "sop.publish");
     expect(await screen.findByText(/Published MW-001 v1\.0/i)).toBeInTheDocument();
+  });
+
+  it("allows Administrator to switch AI provider with validation feedback and error retention", async () => {
+    const user = userEvent.setup();
+    let activeProvider: "mock" | "groq" = "mock";
+    let allowGroq = false;
+
+    renderWithSession(
+      "/settings",
+      "administrator",
+      (url, init) => {
+        if (url.endsWith("/api/settings/provider-status")) {
+          return jsonResponse({
+            provider: activeProvider,
+            model: activeProvider === "mock" ? "deterministic-v1" : "openai/gpt-oss-20b",
+            is_simulated: activeProvider === "mock",
+            groq_configured: allowGroq,
+          });
+        }
+        if (url.endsWith("/api/settings/provider") && init?.method === "PUT") {
+          const body = JSON.parse(String(init.body)) as { provider: "mock" | "groq" };
+          if (body.provider === "groq" && !allowGroq) {
+            return jsonResponse(
+              {
+                detail:
+                  "Cannot switch to Groq: GROQ_API_KEY is not configured in the backend environment.",
+              },
+              400
+            );
+          }
+          activeProvider = body.provider;
+          return jsonResponse({
+            provider: activeProvider,
+            model: activeProvider === "mock" ? "deterministic-v1" : "openai/gpt-oss-20b",
+            is_simulated: activeProvider === "mock",
+            groq_configured: allowGroq,
+          });
+        }
+        if (url.endsWith("/health")) {
+          return jsonResponse({
+            application_status: "ok",
+            environment: "local",
+            llm_provider: activeProvider,
+            jurisdiction: "UNSPECIFIED",
+            organization_type: "UNSPECIFIED",
+            database: { status: "up", connected: true, error: null },
+          });
+        }
+        if (url.endsWith("/api/settings")) {
+          return jsonResponse([]);
+        }
+        return jsonResponse({});
+      },
+      { passThroughProviderStatus: true }
+    );
+
+    expect(
+      await screen.findByText(/AI Provider Switcher/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Mock \(Offline Mode\)/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Provider: Mock Simulation \(deterministic-v1\)/i)
+    ).toBeInTheDocument();
+
+    // Missing GROQ_API_KEY error retains Mock mode.
+    await user.click(screen.getByRole("button", { name: /Groq \(Real LLM Mode\)/i }));
+    expect(
+      await screen.findByText(/GROQ_API_KEY is not configured/i)
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Provider: Mock Simulation \(deterministic-v1\)/i)
+    ).toBeInTheDocument();
+
+    // When key is configured, switching Mock -> Groq succeeds and updates header indicator.
+    allowGroq = true;
+    await user.click(screen.getByRole("button", { name: /Groq \(Real LLM Mode\)/i }));
+    expect(
+      await screen.findByText(/Active AI provider switched to Groq \(real LLM mode\)/i)
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Provider: groq \(openai\/gpt-oss-20b\)/i)
+    ).toBeInTheDocument();
+
+    // Switching Groq -> Mock back succeeds cleanly.
+    await user.click(screen.getByRole("button", { name: /Mock \(Offline Mode\)/i }));
+    expect(
+      await screen.findByText(/Active AI provider switched to Mock \(deterministic offline mode\)/i)
+    ).toBeInTheDocument();
+  });
+
+  it("displays preserved conflicting statements and step grounding badges to Human Reviewer", async () => {
+    renderWithSession("/reviews", "reviewer", (url) => {
+      if (url.endsWith("/api/reviews/queue")) {
+        return jsonResponse([
+          {
+            incident: MOCK_INCIDENT_DETAIL,
+            proposed_response: {
+              ...MOCK_PROPOSED_RESPONSE,
+              proposed_steps: [
+                {
+                  step_number: 1,
+                  action: "Pause workflow and verify contradictory intake details per MW-007.",
+                  responsible_role: "Incident Operator",
+                  is_source_backed: true,
+                  citation_sop_ids: ["MW-007"],
+                  gap_note: null,
+                },
+                {
+                  step_number: 2,
+                  action: "Unbacked closure check pending clarification.",
+                  responsible_role: "Human Reviewer",
+                  is_source_backed: false,
+                  citation_sop_ids: [],
+                  gap_note: "No published SOP passage backs early closure.",
+                },
+              ],
+              concern_assessment: {
+                ...MOCK_PROPOSED_RESPONSE.concern_assessment!,
+                urgency_level: "level_4_insufficient_information",
+                urgency_label: "LEVEL 4 — INSUFFICIENT INFORMATION",
+                contradictions: [
+                  "Follow-up record conflicts with initial narrative — Statement 1 (narrative): 'acute distress' vs Statement 2 (follow-up context): 'denies any distress'.",
+                ],
+              },
+            },
+            review_history: [],
+          },
+        ]);
+      }
+      return jsonResponse({});
+    });
+
+    expect(
+      await screen.findByText(/Unresolved Conflicting Statements Preserved for Reviewer Verification/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/Statement 1 \(narrative\): 'acute distress'/i).length
+    ).toBeGreaterThan(0);
+    expect(screen.getByText(/Grounded \(MW-007\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Gap \/ Unsourced/i)).toBeInTheDocument();
+    expect(screen.getByText(/No published SOP passage backs early closure\./i)).toBeInTheDocument();
   });
 });

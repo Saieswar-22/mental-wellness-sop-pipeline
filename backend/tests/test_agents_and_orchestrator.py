@@ -300,8 +300,8 @@ def test_orchestrator_end_to_end_mock_persists_to_db(db_session: Session) -> Non
     assert len(result.executions) == 5
     assert [ex.agent_name for ex in result.executions] == [
         AgentName.INTAKE,
-        AgentName.TRIAGE,
         AgentName.SOP_RETRIEVAL,
+        AgentName.TRIAGE,
         AgentName.RESPONSE_PLANNING,
         AgentName.AUDIT,
     ]

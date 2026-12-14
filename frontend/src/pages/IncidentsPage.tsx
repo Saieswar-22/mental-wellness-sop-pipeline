@@ -163,7 +163,13 @@ export function IncidentsPage() {
                         {formatLabel(inc.incident_category)}
                       </td>
                       <td className="whitespace-nowrap py-3 pr-4">
-                        <StatusBadge label={meta.label} tone={meta.tone} />
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <StatusBadge label={meta.label} tone={meta.tone} />
+                          {(inc.urgency_level === "level_1_immediate_human_attention" ||
+                            inc.escalation_required) && (
+                            <StatusBadge label="LEVEL 1 Escalation" tone="rose" />
+                          )}
+                        </div>
                       </td>
                       <td className="whitespace-nowrap py-3 pr-4 text-xs text-slate-500">
                         {formatDateTime(inc.created_at)}

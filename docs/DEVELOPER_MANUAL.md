@@ -40,11 +40,12 @@ Run migrations: `.\.venv\Scripts\python.exe -m alembic upgrade head`. Verify par
 
 Interactive OpenAPI docs run at `http://127.0.0.1:8000/api/docs` when backend is started locally.
 
-## 5. LLM Provider Abstraction & Mock Mode
+## 5. LLM Provider Abstraction, Runtime Switcher & Mock Mode
 
-`PipelineOrchestrator` consumes any `LLMProvider` implementation via `get_llm_provider(settings)`:
-- `DeterministicMockProvider` (`LLM_PROVIDER=mock`): Offline, zero-credential deterministic JSON generator validated against Pydantic agent output models and labeled `is_simulated=True`.
-- `GroqProvider` (`LLM_PROVIDER=groq`): Calls Groq's OpenAI-compatible chat completions endpoint with strict timeouts, status error handling (`401`, `403`, `429`, `5xx`), JSON extraction, and Pydantic validation.
+`PipelineOrchestrator` consumes an `LLMProvider` instance resolved at workflow start via `get_llm_provider(settings, db=db)`:
+- `resolve_active_provider_mode(db, settings)` checks non-secret `SystemSetting(key="llm_provider")` (`'mock'` or `'groq'`) before falling back to `settings.llm_provider` (`'mock'` default). Switching via `PUT /api/settings/provider` (Administrator only) validates `GROQ_API_KEY` against Groq before persisting `'groq'`, rejects secret keys on `PUT /api/settings/{key}`, persists across restarts, and leaves in-flight workflows pinned to their starting provider.
+- `DeterministicMockProvider` (`mock`): Offline, zero-credential deterministic JSON generator validated against Pydantic agent output models and labeled `is_simulated=True`.
+- `GroqProvider` (`groq`): Calls Groq's OpenAI-compatible chat completions endpoint with strict timeouts, status error handling (`401`, `403`, `429`, `5xx`), JSON extraction, envelope metadata normalization, and Pydantic validation.
 
 ## 6. RAG Implementation
 

@@ -18,7 +18,7 @@ from app.db.models.user import User
 from app.rag.chunking import SOPChunkPayload, chunk_published_sop_version
 from app.rag.embeddings import EmbeddingProvider, SentenceTransformerEmbeddingProvider
 from app.rag.storage import IndexStorageBackend, LocalFilesystemIndexStorage
-from app.rag.vector_store import FAISSVectorStore
+from app.rag.vector_store import ACTIVE_POINTER_KEY, FAISSVectorStore
 from app.schemas.rag import RAGIndexStatusResponse, SOPIndexJobResponse
 from app.schemas.workflow import SOPStatus
 from app.services.audit_service import record_audit_event
@@ -63,7 +63,13 @@ def ingest_published_sops(
     """
     cfg = settings or get_settings()
     embedder = embedding_provider or build_embedding_provider(cfg)
-    store = FAISSVectorStore(storage or build_storage_backend(cfg))
+    storage_backend = storage or build_storage_backend(cfg)
+    store = FAISSVectorStore(storage_backend)
+    previous_pointer_bytes: Optional[bytes] = (
+        storage_backend.read_bytes(ACTIVE_POINTER_KEY)
+        if storage_backend.exists(ACTIVE_POINTER_KEY)
+        else None
+    )
     index_version = (
         f"rag-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}-{uuid4().hex[:8]}"
     )
@@ -218,6 +224,11 @@ def ingest_published_sops(
 
     except Exception as exc:
         db.rollback()
+        if previous_pointer_bytes is not None:
+            try:
+                storage_backend.write_bytes(ACTIVE_POINTER_KEY, previous_pointer_bytes)
+            except Exception:
+                pass
         return _fail_job(
             db,
             job,
