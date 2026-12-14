@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { zodResolver } from "../validation/zodResolver";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookPlus,
@@ -54,6 +54,19 @@ import {
 } from "../validation/sop";
 import { STANDARD_SOP_SECTIONS, type SOPSectionData } from "../types/sop";
 
+function normalizeSopSections(sections: SOPSectionData[]): SOPSectionData[] {
+  const byNum = new Map(sections.map((s) => [s.section_number, s]));
+  return STANDARD_SOP_SECTIONS.map((title, idx) => {
+    const num = idx + 1;
+    const existing = byNum.get(num);
+    return {
+      section_number: num,
+      title: existing?.title ?? title,
+      content: existing?.content ?? "",
+    };
+  });
+}
+
 export function SopManagementPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -62,7 +75,10 @@ export function SopManagementPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [showBranchForm, setShowBranchForm] = useState(false);
   const [lifecycleComment, setLifecycleComment] = useState("");
-  const [editedSections, setEditedSections] = useState<SOPSectionData[]>([]);
+  const [editedSections, setEditedSections] = useState<{
+    versionId: string;
+    sections: SOPSectionData[];
+  } | null>(null);
   const [feedback, setFeedback] = useState<{
     tone: "success" | "error";
     text: string;
@@ -94,47 +110,32 @@ export function SopManagementPage() {
     enabled: false,
   });
 
+  const allSops = allSopsQuery.data?.items ?? [];
+  const effectiveSopCode = selectedSopCode || allSops[0]?.sop_code || "";
+
   const sopHistoryQuery = useQuery({
-    queryKey: ["sops", "history", selectedSopCode],
-    queryFn: () => getSopVersionHistory(selectedSopCode),
-    enabled: Boolean(selectedSopCode),
+    queryKey: ["sops", "history", effectiveSopCode],
+    queryFn: () => getSopVersionHistory(effectiveSopCode),
+    enabled: Boolean(effectiveSopCode),
   });
+
+  const historyVersions = sopHistoryQuery.data?.versions ?? [];
+  const effectiveVersionId = historyVersions.some((v) => v.id === selectedVersionId)
+    ? selectedVersionId
+    : (historyVersions[historyVersions.length - 1]?.id ?? "");
 
   const versionDetailQuery = useQuery({
-    queryKey: ["sop-version", selectedVersionId],
-    queryFn: () => getSopVersionDetail(selectedVersionId),
-    enabled: Boolean(selectedVersionId),
+    queryKey: ["sop-version", effectiveVersionId],
+    queryFn: () => getSopVersionDetail(effectiveVersionId),
+    enabled: Boolean(effectiveVersionId),
   });
 
-  useEffect(() => {
-    const items = allSopsQuery.data?.items ?? [];
-    if (items.length > 0 && !selectedSopCode) {
-      setSelectedSopCode(items[0].sop_code);
-    }
-  }, [allSopsQuery.data, selectedSopCode]);
-
-  useEffect(() => {
-    const versions = sopHistoryQuery.data?.versions ?? [];
-    if (versions.length > 0 && !versions.some((v) => v.id === selectedVersionId)) {
-      setSelectedVersionId(versions[versions.length - 1].id);
-    }
-  }, [sopHistoryQuery.data, selectedVersionId]);
-
-  useEffect(() => {
-    const detail = versionDetailQuery.data;
-    if (!detail) return;
-    const byNum = new Map(detail.sections.map((s) => [s.section_number, s]));
-    const normalized: SOPSectionData[] = STANDARD_SOP_SECTIONS.map((title, idx) => {
-      const num = idx + 1;
-      const existing = byNum.get(num);
-      return {
-        section_number: num,
-        title: existing?.title ?? title,
-        content: existing?.content ?? "",
-      };
-    });
-    setEditedSections(normalized);
-  }, [versionDetailQuery.data]);
+  const activeVersion = versionDetailQuery.data;
+  const activeSections = activeVersion
+    ? editedSections?.versionId === activeVersion.id
+      ? editedSections.sections
+      : normalizeSopSections(activeVersion.sections)
+    : [];
 
   const createSopForm = useForm<SOPCreateFormValues>({
     resolver: zodResolver(sopCreateSchema),
@@ -180,8 +181,9 @@ export function SopManagementPage() {
   });
 
   const saveSectionsMutation = useMutation({
-    mutationFn: () => updateSopVersionSections(selectedVersionId, editedSections),
+    mutationFn: () => updateSopVersionSections(effectiveVersionId, activeSections),
     onSuccess: () => {
+      setEditedSections(null);
       setFeedback({ tone: "success", text: "14-section SOP draft content saved." });
       refreshSopData();
     },
@@ -190,17 +192,18 @@ export function SopManagementPage() {
 
   const branchMutation = useMutation({
     mutationFn: (values: SOPVersionBranchFormValues) =>
-      createSopVersion(selectedSopCode, {
+      createSopVersion(effectiveSopCode, {
         version_number: values.version_number,
         effective_date: values.effective_date || null,
         review_date: values.review_date || null,
         change_summary: values.change_summary || null,
-        sections: editedSections,
+        sections: activeSections,
         references: [],
       }),
     onSuccess: (created) => {
       setShowBranchForm(false);
       branchForm.reset();
+      setEditedSections(null);
       setSelectedVersionId(created.id);
       setFeedback({
         tone: "success",
@@ -213,7 +216,7 @@ export function SopManagementPage() {
 
   const addRefMutation = useMutation({
     mutationFn: (values: SOPReferenceFormValues) =>
-      addSopReference(selectedVersionId, {
+      addSopReference(effectiveVersionId, {
         title: values.title,
         publisher: values.publisher,
         publication_date: values.publication_date || null,
@@ -240,11 +243,11 @@ export function SopManagementPage() {
   const lifecycleMutation = useMutation({
     mutationFn: async (action: "review" | "approve" | "return_draft" | "publish" | "archive") => {
       const comment = lifecycleComment.trim() || `Administrator ${action} transition`;
-      if (action === "review") return submitSopForReview(selectedSopCode, comment);
-      if (action === "approve") return approveSop(selectedSopCode, "approved", comment);
-      if (action === "return_draft") return approveSop(selectedSopCode, "draft", comment);
-      if (action === "publish") return publishSop(selectedSopCode, comment);
-      return archiveSop(selectedSopCode, comment);
+      if (action === "review") return submitSopForReview(effectiveSopCode, comment);
+      if (action === "approve") return approveSop(effectiveSopCode, "approved", comment);
+      if (action === "return_draft") return approveSop(effectiveSopCode, "draft", comment);
+      if (action === "publish") return publishSop(effectiveSopCode, comment);
+      return archiveSop(effectiveSopCode, comment);
     },
     onSuccess: (updated) => {
       setLifecycleComment("");
@@ -272,13 +275,13 @@ export function SopManagementPage() {
   });
 
   const handleExportPdf = async () => {
-    if (!selectedSopCode) return;
+    if (!effectiveSopCode) return;
     try {
-      const blob = await exportSopPdf(selectedSopCode, selectedVersionId || undefined);
+      const blob = await exportSopPdf(effectiveSopCode, effectiveVersionId || undefined);
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = `${selectedSopCode}.pdf`;
+      anchor.download = `${effectiveSopCode}.pdf`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -297,8 +300,6 @@ export function SopManagementPage() {
     );
   }
 
-  const allSops = allSopsQuery.data?.items ?? [];
-  const activeVersion = versionDetailQuery.data;
   const isEditableDraft = activeVersion?.status === "draft";
 
   return (
@@ -418,7 +419,7 @@ export function SopManagementPage() {
               {allSops.map((sop) => {
                 const latest = sop.versions[sop.versions.length - 1];
                 const meta = latest ? getSopStatusMeta(latest.status) : null;
-                const active = sop.sop_code === selectedSopCode;
+                const active = sop.sop_code === effectiveSopCode;
                 return (
                   <li key={sop.id}>
                     <button
@@ -454,7 +455,7 @@ export function SopManagementPage() {
 
         {/* Version Editor & Lifecycle */}
         <div className="space-y-6 lg:col-span-2">
-          {!selectedSopCode || !activeVersion ? (
+          {!effectiveSopCode || !activeVersion ? (
             <EmptyState
               title="Select an SOP"
               description="Choose a controlled SOP from the library to inspect or edit versions."
@@ -492,7 +493,7 @@ export function SopManagementPage() {
                     </label>
                     <select
                       id="sop-version-select"
-                      value={selectedVersionId}
+                      value={effectiveVersionId}
                       onChange={(e) => setSelectedVersionId(e.target.value)}
                       className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs"
                     >
@@ -664,7 +665,7 @@ export function SopManagementPage() {
                     )}
                   </div>
 
-                  {editedSections.map((sec, idx) => (
+                  {activeSections.map((sec, idx) => (
                     <div
                       key={sec.section_number}
                       className="rounded-lg border border-slate-200 p-3"
@@ -681,9 +682,9 @@ export function SopManagementPage() {
                         disabled={!isEditableDraft}
                         value={sec.content}
                         onChange={(e) => {
-                          const next = [...editedSections];
+                          const next = [...activeSections];
                           next[idx] = { ...next[idx], content: e.target.value };
-                          setEditedSections(next);
+                          setEditedSections({ versionId: activeVersion.id, sections: next });
                         }}
                         className="mt-1.5 block w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs disabled:bg-slate-50"
                       />

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { zodResolver } from "../validation/zodResolver";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, RotateCcw, XCircle } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
@@ -96,9 +96,12 @@ export function HumanReviewPage() {
     queueItems.find((i) => i.incident.reference_code === selectedRef) ?? queueItems[0];
 
   const triggerConfirmation = async (decision: ReviewDecision) => {
-    form.setValue("decision", decision, { shouldValidate: true });
+    form.setValue("decision", decision, { shouldValidate: false });
     const ok = await form.trigger();
-    if (!ok) return;
+    if (!ok) {
+      setPendingSubmitValues(null);
+      return;
+    }
     setPendingSubmitValues({ ...form.getValues(), decision });
   };
 

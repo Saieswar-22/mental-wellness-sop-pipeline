@@ -53,17 +53,25 @@ describe("Human Review Workspace, SOP Administration, and Audit Trail", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/LEVEL 2 — PROMPT HUMAN FOLLOW-UP/i)).toBeInTheDocument();
 
-    // Missing rationale triggers Zod validation error
+    // Missing or under-5-char rationale triggers Zod validation error and blocks confirmation dialog
     await user.click(screen.getByRole("button", { name: /Approve Proposal/i }));
     expect(
       await screen.findByText(/Mandatory review rationale must be at least 5 characters/i)
     ).toBeInTheDocument();
+    expect(screen.queryByText(/Confirm Human Review Decision/i)).not.toBeInTheDocument();
 
-    // Valid rationale opens confirmation modal
-    await user.type(
-      screen.getByLabelText(/Mandatory Review Rationale/i),
-      "Steps align cleanly with MW-001 Section 7."
-    );
+    const rationaleInput = screen.getByLabelText(/Mandatory Review Rationale/i);
+    await user.type(rationaleInput, "ok");
+    await user.click(screen.getByRole("button", { name: /Approve Proposal/i }));
+    expect(
+      await screen.findByText(/Mandatory review rationale must be at least 5 characters/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Confirm Human Review Decision/i)).not.toBeInTheDocument();
+    expect(submittedDecision).toBeNull();
+
+    // Valid 5+ char rationale opens confirmation modal
+    await user.clear(rationaleInput);
+    await user.type(rationaleInput, "Steps align cleanly with MW-001 Section 7.");
     await user.click(screen.getByRole("button", { name: /Approve Proposal/i }));
     expect(
       await screen.findByText(/Confirm Human Review Decision/i)
