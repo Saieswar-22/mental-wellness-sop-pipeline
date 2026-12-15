@@ -28,7 +28,12 @@ from app.rag.vector_store import FAISSVectorStore
 from app.schemas.common import ProviderMode
 from app.schemas.health import DatabaseHealth, HealthResponse
 from app.schemas.incident import IncidentCreate
-from app.services.user_service import authenticate_user
+from app.services.bootstrap_service import (
+    BootstrapAuthorizationError,
+    BootstrapTargetError,
+    bootstrap_initial_users,
+)
+from app.services.user_service import PasswordPolicyError, authenticate_user
 
 APP_VERSION = "0.1.0"
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
@@ -45,6 +50,10 @@ workflow_app = typer.Typer(help="Synthetic operational workflow execution comman
 app.add_typer(db_app, name="db")
 app.add_typer(rag_app, name="rag")
 app.add_typer(workflow_app, name="workflow")
+bootstrap_app = typer.Typer(
+    help="One-time production credential bootstrap commands (CLI-only)."
+)
+app.add_typer(bootstrap_app, name="bootstrap")
 
 
 def _emit(payload: object) -> None:
@@ -341,6 +350,48 @@ def workflow_run_synthetic(
             scenario_hint=scenario,
         )
         _emit(result.model_dump(mode="json"))
+
+
+@bootstrap_app.command("run")
+def bootstrap_run(
+    secret: Optional[str] = typer.Option(
+        None,
+        "--secret",
+        envvar="BOOTSTRAP_SECRET",
+        help="Authorization secret matching BOOTSTRAP_SECRET (minimum 32 characters).",
+    ),
+    confirm_production_db: bool = typer.Option(
+        False,
+        "--confirm-production-db",
+        help="Explicitly confirm execution against the production Supabase PostgreSQL target.",
+    ),
+    allow_non_supabase_test_db: bool = typer.Option(
+        False,
+        "--allow-non-supabase-test-db",
+        hidden=True,
+        help="Internal test-harness override allowing non-Supabase DB targets.",
+    ),
+) -> None:
+    """Idempotently bootstrap the four initial production accounts using env-provided credentials."""
+    settings = get_settings()
+    try:
+        with get_session_factory()() as db:
+            summary = bootstrap_initial_users(
+                db,
+                settings=settings,
+                supplied_secret=secret,
+                confirm_production_db=confirm_production_db,
+                allow_non_supabase_override=allow_non_supabase_test_db,
+            )
+    except (
+        BootstrapAuthorizationError,
+        BootstrapTargetError,
+        PasswordPolicyError,
+    ) as exc:
+        typer.secho(f"Bootstrap rejected: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+
+    _emit(summary.model_dump(mode="json"))
 
 
 if __name__ == "__main__":

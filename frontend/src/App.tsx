@@ -3,6 +3,7 @@ import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { AppShell } from "./components/layout/AppShell";
 import { AgentExecutionsPage } from "./pages/AgentExecutionsPage";
 import { AuditTrailPage } from "./pages/AuditTrailPage";
+import { ChangePasswordPage } from "./pages/ChangePasswordPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { HumanReviewPage } from "./pages/HumanReviewPage";
 import { IncidentDetailPage } from "./pages/IncidentDetailPage";
@@ -18,6 +19,14 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/change-password"
+        element={
+          <ProtectedRoute>
+            <ChangePasswordPage />
+          </ProtectedRoute>
+        }
+      />
 
       <Route
         element={

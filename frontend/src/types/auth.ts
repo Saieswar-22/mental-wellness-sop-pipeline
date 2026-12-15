@@ -6,6 +6,7 @@ export interface UserProfile {
   full_name: string;
   role: RoleName;
   is_active: boolean;
+  must_change_password?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -15,6 +16,7 @@ export interface TokenResponse {
   token_type: string;
   expires_in_minutes: number;
   role: RoleName;
+  must_change_password?: boolean;
 }
 
 export interface MeResponse {

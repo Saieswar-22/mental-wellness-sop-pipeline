@@ -1,8 +1,8 @@
 # AI Handover Notes
 
-**Last Updated:** 2026-12-14
-**Current Phase:** Phase 10.4 — AI-Assisted Mental Wellness Concern Assessment (Implementation Complete; Pending Commit/Review alongside Phase 10.1 Audit Docs)
-**Next Phase:** Review Phase 10.1 hosting report (`docs/deployment/backend-compatibility-report.md`) & Phase 10.4 implementation before committing/deploying
+**Last Updated:** 2026-12-15
+**Current Phase:** Production Security Hardening — CLI-Only Production User Bootstrap Implemented & Verified Locally (Uncommitted; Production Supabase Untouched)
+**Next Phase:** User review -> commit/deploy -> run manual `mw-sop bootstrap run` procedure against Supabase (`docs/DEPLOYMENT_GUIDE.md` Section 5) & Phase 10.1 hosting review (`docs/deployment/backend-compatibility-report.md`)
 
 ## Working Rules for Any AI Tool
 
@@ -29,6 +29,10 @@
   - Added Administrator runtime **AI Provider Switcher** (`PUT /api/settings/provider`, non-secret `system_settings` key `llm_provider` persistence across restarts, `GROQ_API_KEY` pre-switch validation retaining previous provider on failure, RBAC enforcement, Settings UI switcher + loading/error/success feedback, global `AuthContext`/`AppShell` header update, and per-execution provider/model badges on `IncidentDetailPage` & `AgentExecutionsPage`).
   - Completed **Final System Logic Audit & Defect Remediation** (`docs/deployment/system-audit-report.md` Sections 10–11): eliminated stale `runs[0]`/`proposals[0]` selection and cross-incident/review state leakage, added strict SOP anti-fabrication & human-role coercion across `rubric.py` / `triage_agent.py` / `response_planning_agent.py` / `groq_provider.py`, pruned redundant un-cited Human Reviewer meta-steps (Scenario B), fixed `MW-003` Sec. 8 paraphrase verification (Scenario C), added prominent Reviewer contradiction banners in `HumanReviewPage.tsx` & `IncidentDetailPage.tsx` (Scenario E), propagated `provider`/`model`/`cited_sops`/`evidence_references` into `review.*` and `incident.finalized` audit events, tightened trailing negations & routine `"today"` checks, added verbatim follow-up contradiction preservation in `intake_agent.py`, added assessment-context retrieval cues, and atomic FAISS pointer restoration on indexing failure.
   - Verified post-final-edit with **70 passed** focused backend regression tests (incl. live PostgreSQL), **15 passed** Vitest + `tsc -b && vite build` (`20.33s`), and live `groq/openai/gpt-oss-20b` Scenario B (`4/4` backed, approved/finalized audit trail), Scenario C (`4/4` backed, Level 1 unblocked), and Scenario E (`3/3` backed, contradictions preserved); prior full-suite run recorded **127 passed** backend / **7 passed** Chromium Playwright E2E.
+- **CLI-Only Production User Bootstrap & Mandatory First-Login Password Rotation (Uncommitted Pending Review):**
+  - Added Alembic revision `0007_must_change_password` (`users.must_change_password` boolean column, default `false`), `POST /api/auth/change-password`, server-side `require_permissions` `403` lock until password rotation, and frontend `/change-password` forced redirect in `ProtectedRoute` + `ChangePasswordPage`.
+  - Implemented `mw-sop bootstrap run` (`backend/app/services/bootstrap_service.py` + `backend/app/cli.py`) — CLI-only (zero `/api/auth/bootstrap` HTTP route). Requires `BOOTSTRAP_SECRET` (`>= 32` chars via `hmac.compare_digest`), explicit `--confirm-production-db`, verified `*.supabase.co`/`*.supabase.com` TLS target (refuses local/test hosts & DBs unless `--allow-non-supabase-test-db` in test suites), unique non-demo strong temporary passwords per role (`BOOTSTRAP_*_PASSWORD`), idempotent preservation of existing accounts, and `user.created`/`system.bootstrap_executed`/`auth.password_changed` audit logging with credential redaction in `app/core/logging.py`.
+  - Verified locally after final edits: `alembic upgrade head` + `alembic check`, **137 passed, 0 failed, 0 skipped** backend `pytest` (including live PostgreSQL), **16 passed** frontend Vitest, `tsc -b && vite build`, and `npm audit` (`0` vulnerabilities). Production Supabase was NOT contacted or modified.
 
 ## Environment Configuration Notes
 

@@ -12,9 +12,19 @@ from app.core.permissions import RoleName, get_role_permissions
 from app.core.security import JWTAuthService
 from app.db.models.user import User
 from app.db.session import get_db
-from app.schemas.user import LoginRequest, TokenResponse, UserResponse
+from app.schemas.user import (
+    LoginRequest,
+    PasswordChangeRequest,
+    TokenResponse,
+    UserResponse,
+)
 from app.services.audit_service import record_audit_event
-from app.services.user_service import authenticate_user
+from app.services.user_service import (
+    InvalidPasswordError,
+    PasswordPolicyError,
+    authenticate_user,
+    change_user_password,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 logger = get_logger(__name__)
@@ -66,7 +76,35 @@ def login(
         access_token=token,
         expires_in_minutes=settings.access_token_expire_minutes,
         role=role,
+        must_change_password=bool(user.must_change_password),
     )
+
+
+@router.post("/change-password", response_model=UserResponse)
+def change_password(
+    payload: PasswordChangeRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> UserResponse:
+    """Rotate the signed-in user's password and clear first-login rotation requirement."""
+    try:
+        updated = change_user_password(
+            db,
+            user=current_user,
+            current_password=payload.current_password,
+            new_password=payload.new_password,
+        )
+    except InvalidPasswordError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(exc),
+        ) from exc
+    except PasswordPolicyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+    return UserResponse.model_validate(updated)
 
 
 @router.get("/me")

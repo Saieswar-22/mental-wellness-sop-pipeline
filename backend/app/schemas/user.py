@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 from uuid import UUID
 
 from pydantic import EmailStr, Field
@@ -26,6 +26,14 @@ class TokenResponse(BaseSchema):
     token_type: str = "bearer"
     expires_in_minutes: int
     role: RoleName
+    must_change_password: bool = False
+
+
+class PasswordChangeRequest(BaseSchema):
+    """Authenticated user password rotation payload."""
+
+    current_password: str = Field(..., min_length=1, max_length=72)
+    new_password: str = Field(..., min_length=12, max_length=72)
 
 
 class UserCreate(BaseSchema):
@@ -52,5 +60,25 @@ class UserResponse(BaseSchema):
     full_name: str
     role: RoleName
     is_active: bool
+    must_change_password: bool = False
     created_at: datetime
     updated_at: datetime
+
+
+class BootstrapUserResult(BaseSchema):
+    """Non-secret outcome summary for one bootstrapped account."""
+
+    email: EmailStr
+    full_name: str
+    role: RoleName
+    status: Literal["created", "skipped_existing"]
+    must_change_password: bool
+
+
+class BootstrapRunSummary(BaseSchema):
+    """Non-secret summary returned by the one-time CLI user bootstrap."""
+
+    target_database: str
+    created_count: int
+    skipped_count: int
+    users: list[BootstrapUserResult]

@@ -11,11 +11,18 @@ from typing import Any
 REDACTED_KEYS = frozenset(
     {
         "password",
+        "current_password",
+        "new_password",
         "hashed_password",
         "token",
         "access_token",
         "secret",
         "jwt_secret_key",
+        "bootstrap_secret",
+        "bootstrap_admin_password",
+        "bootstrap_operator_password",
+        "bootstrap_reviewer_password",
+        "bootstrap_auditor_password",
         "api_key",
         "groq_api_key",
         "narrative_summary",

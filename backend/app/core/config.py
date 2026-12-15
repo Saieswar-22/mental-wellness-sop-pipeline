@@ -59,6 +59,13 @@ class Settings(BaseSettings):
     jurisdiction: str = "UNSPECIFIED"
     organization_type: str = "UNSPECIFIED"
 
+    # One-Time CLI Production User Bootstrap (never hardcoded; optional env vars only)
+    bootstrap_secret: Optional[str] = None
+    bootstrap_admin_password: Optional[str] = None
+    bootstrap_operator_password: Optional[str] = None
+    bootstrap_reviewer_password: Optional[str] = None
+    bootstrap_auditor_password: Optional[str] = None
+
     @model_validator(mode="after")
     def _validate_non_local_security(self) -> "Settings":
         """Reject placeholder JWT secrets and wildcard CORS in staging/production."""
